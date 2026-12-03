@@ -1,6 +1,6 @@
 {
   "name": "pstack-slim-opencode",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode Git plugin that installs and updates the shahrin014/pstack-slim skills directly from Git. No npm package is required or published.",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,10 @@
     ".": "./src/index.ts",
     "./cli": "./src/cli.ts"
   },
-  "files": ["src", "README.md"],
+  "files": [
+    "src",
+    "README.md"
+  ],
   "dependencies": {
     "@opencode/plugin": "latest"
   },
