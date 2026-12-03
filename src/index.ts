@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin"
 import { resolveSyncConfig, type PluginOptions } from "./scope.ts"
 import { sync } from "./engine.ts"
+import { renderSetup } from "./setup.ts"
 
 export default Plugin.define({
   id: "pstack-slim-opencode",
@@ -35,6 +36,12 @@ export default Plugin.define({
             `(+${result.added.length} ~${result.updated.length} -${result.removed.length})`,
         )
       }
+      // Mirror what /setup-pstack does on OpenCode: the pslim agent + default_agent.
+      const setup = renderSetup(cfg)
+      log.info?.(
+        `[pstack-slim-opencode] pslim agent ready (default_agent ${setup.defaultAgent}, ` +
+          `subagent ${setup.subAgentModel})`,
+      )
     } catch (err) {
       log.warn?.(`[pstack-slim-opencode] sync failed: ${err instanceof Error ? err.message : String(err)}`)
     }

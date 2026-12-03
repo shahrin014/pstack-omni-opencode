@@ -15,6 +15,7 @@
 // overrides where adapter state lives (default <target>/.pstack-slim).
 import { resolveSyncConfig, type PluginOptions } from "./scope.ts"
 import { sync, uninstall, type SyncConfig } from "./engine.ts"
+import { renderSetup } from "./setup.ts"
 
 const OPTS: Record<string, { hasValue: boolean }> = {
   scope: { hasValue: true },
@@ -88,12 +89,14 @@ async function main(): Promise<void> {
   }
 
   const result = await sync(cfg)
+  const setup = renderSetup(cfg)
   console.log(
     `pstack-slim-opencode: ${result.status}\n` +
       `  scope     ${result.scope}\n` +
       `  ref       ${result.ref} (${result.refType})\n` +
       `  commit    ${result.from?.slice(0, 8) ?? "(none)"} -> ${result.to.slice(0, 8)}\n` +
-      `  files     +${result.added.length} ~${result.updated.length} -${result.removed.length}`,
+      `  files     +${result.added.length} ~${result.updated.length} -${result.removed.length}\n` +
+      `  agent     pslim written; default_agent ${setup.defaultAgent}; subagent ${setup.subAgentModel}`,
   )
 }
 
