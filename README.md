@@ -57,15 +57,16 @@ Install both and each scope updates independently with its own state.
 
 ## Choosing a source ref and update behavior
 
-The adapter picks the source from the `ref` option, which defaults to `main`. Set it in
-the plugin `options` block or pass `--ref` on the CLI.
+The adapter picks the source from the `ref` option, which defaults to the pinned
+release tag `v0.20.0`. Set it in the plugin `options` block or pass `--ref` on the CLI.
 
-- **Moving ref (a branch, default `main`).** Every sync fetches the branch and, when the
-  head commit differs from the manifest, stages and applies the change. This is the
-  default update track: you stay current.
-- **Pinned ref (a tag or a full commit SHA).** The adapter records the resolved commit and
-  stops re-fetching. A tag or commit cannot drift, so a pinned install never moves skill
-  content on its own. Bump the pin explicitly to upgrade.
+- **Pinned ref (the default, a tag or a full commit SHA).** The adapter resolves the
+  ref once, records the resolved commit, and stops re-fetching it. A tag or commit cannot
+  drift, so a pinned install never moves skill content on its own. Bump the pin explicitly
+  to upgrade, e.g. point it at a newer release tag or at `main` to follow the latest.
+- **Moving ref (a branch, e.g. `main`).** Every sync fetches the branch and, when the
+  head commit differs from the manifest, stages and applies the change. This follows the
+  current head, which moves on every upstream merge.
 
 Pinning matters when pstack-slim's head changes often and you want a stable installation.
 

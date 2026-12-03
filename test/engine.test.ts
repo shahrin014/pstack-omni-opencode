@@ -4,6 +4,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { sync, uninstall, type SyncConfig } from "../src/engine.ts"
 import { SourceRepo, cleanup, tmp, writeTree, git } from "./helpers.ts"
+import { DEFAULT_REF } from "../src/scope.ts"
+
+// The shipped default source ref must be pinned (a release tag or full commit),
+// not a moving branch, so a default install never follows a moving head.
+test("the default source ref is pinned (release tag), not a moving branch", () => {
+  assert.match(DEFAULT_REF, /^v\d+\.\d+\.\d+$/, "default ref should be a v-semver tag")
+})
 
 // targetRoot is an OpenCode config directory (<proj>/.opencode or ~/.config/opencode).
 function cfg(source: string, opts: Partial<SyncConfig> = {}): SyncConfig {
