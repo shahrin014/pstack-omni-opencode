@@ -1,0 +1,59 @@
+# AGENTS.md
+
+Read this before changing anything. This adapter repo installs and updates the
+pstack-slim skills into OpenCode without copying the content here.
+
+## What this repo is
+
+`pstack-slim-opencode` is an OpenCode Git plugin. Its one job is to keep an OpenCode
+installation's pstack-slim content current by syncing `skills/` and `agents/` from
+`shahrin014/pstack-slim`. The canonical skill and agent content stays upstream; nothing
+here duplicates it.
+
+The meaningful code is the **engine** at `src/engine.ts`, which is pure TypeScript and has
+no `@opencode/plugin` dependency so it runs and is tested directly with `node`. Everything
+else is a thin shell around it:
+
+- `src/git.ts` - the only place that talks to the `git` CLI (clone, fetch, resolve a ref,
+  `git archive` a subtree).
+- `src/manifest.ts` - the ownership manifest types and I/O.
+- `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
+  dir to populate for project vs global scope).
+- `src/index.ts` - the OpenCode plugin entrypoint, a thin un-verified runtime wrapper.
+- `src/cli.ts` - a manual `sync` / `update` / `status` / `uninstall` driver.
+
+## The sync contract
+
+A sync must be safe to run repeatedly, mid-edit, or after a crash. The contract, which the
+tests in `test/engine.test.ts` pin down:
+
+1. Fetch and resolve the requested ref to a commit before touching the install.
+2. Stage that commit's `skills/` and `agents/` into `stateDir/staging/<commit>` and
+   validate it contains at least one `SKILL.md`.
+3. Diff the staged file set against the manifest, apply only owned files, and write the
+   manifest last.
+4. Never write to or delete a file that is not in the manifest. A user file is preserved
+   through update and uninstall.
+5. A pinned ref (tag or commit) never re-fetches and never moves on its own; a branch ref
+   moves.
+
+Two invariants matter most: **only files in the manifest are touched**, and **a manifest is
+only written after a successful apply**, so an interrupted update converges on the next run.
+
+## Conventions
+
+- The engine imports only `node:` builtins, so tests run with plain `node` type-stripping
+  and no dependencies. Do not add npm imports to `src/engine.ts`, `src/git.ts`, or
+  `src/manifest.ts`. Only `src/index.ts` may import `@opencode/plugin`.
+- Keep `@opencode/plugin` usage guarded and unverified; the runtime cannot be tested in
+  this repo's test harness.
+- Every behavior claim in this file and the README should be backed by a test in
+  `test/engine.test.ts` (build the fixture source repo with `test/helpers.ts`).
+
+## Verify before commit
+
+```bash
+node --test test/
+```
+
+All tests must pass. A green engine is the definition of done here.
