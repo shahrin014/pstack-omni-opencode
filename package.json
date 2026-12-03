@@ -14,7 +14,8 @@
     "@opencode/plugin": "latest"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=1 'test/*.test.ts'"
+    "test": "node --test --test-concurrency=1 'test/*.test.ts'",
+    "release": "node scripts/next-version.mjs"
   },
   "keywords": [
     "opencode",
