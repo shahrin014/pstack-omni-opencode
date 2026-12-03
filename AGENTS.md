@@ -19,6 +19,9 @@ else is a thin shell around it:
 - `src/manifest.ts` - the ownership manifest types and I/O.
 - `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
   dir to populate for project vs global scope).
+- `src/setup.ts` - mirrors what `/setup-pstack` does on OpenCode: adapts the synced
+  `agents/pslim.md` delegate (mode: subagent, resolved model) and cleans up any leftover
+  `default_agent`.
 - `src/index.ts` - the OpenCode plugin entrypoint, a thin un-verified runtime wrapper.
 - `src/cli.ts` - a manual `sync` / `update` / `status` / `uninstall` driver.
 

@@ -29,7 +29,7 @@ function cfg(source: string, opts: Partial<SyncConfig> = {}): SyncConfig {
 }
 
 const PKG_AGENTS = {
-  "agents/pslim-agent.md": "---\nmodel: claude-opus-5-5\nmode: subagent\n---\n\npslim agent v1\n",
+  "agents/pslim.md": "---\nmodel: claude-opus-5-5\nmode: subagent\n---\n\npslim agent v1\n",
 }
 
 const TARGETS: { name: string; scope: "project" | "global" }[] = [
@@ -55,13 +55,13 @@ for (const t of TARGETS) {
       assert.ok(readFileSync(join(target, "skills/alpha/SKILL.md"), "utf8").includes("# Alpha v1"))
       assert.ok(existsSync(join(target, "skills/beta/SKILL.md")))
       // The Pslim agent lands where OpenCode registers agents.
-      assert.ok(existsSync(join(target, "agents/pslim-agent.md")))
+      assert.ok(existsSync(join(target, "agents/pslim.md")))
       assert.ok(existsSync(join(target, ".pstack-slim/manifest.json")))
       const m = JSON.parse(readFileSync(join(target, ".pstack-slim/manifest.json"), "utf8"))
       assert.equal(m.resolvedCommit, src.sha())
       assert.equal(m.ref, "main")
       assert.ok(m.files.includes("skills/alpha/SKILL.md"))
-      assert.ok(m.files.includes("agents/pslim-agent.md"))
+      assert.ok(m.files.includes("agents/pslim.md"))
     } finally {
       cleanup(src.dir)
       cleanup(target)
@@ -280,7 +280,7 @@ test("installed content lands where OpenCode discovers skills and agents", async
     assert.ok(existsSync(join(target, "skills/alpha/SKILL.md")))
     assert.ok(existsSync(join(target, "skills/beta/SKILL.md")))
     // The agent file is under agents/.
-    assert.ok(existsSync(join(target, "agents/pslim-agent.md")))
+    assert.ok(existsSync(join(target, "agents/pslim.md")))
     // The state dir is hidden and holds no SKILL.md, so it is not scanned.
     const stateFiles = readdirSync(state)
     assert.equal(stateFiles.includes("SKILL.md"), false)

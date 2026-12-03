@@ -96,7 +96,7 @@ async function main(): Promise<void> {
       `  ref       ${result.ref} (${result.refType})\n` +
       `  commit    ${result.from?.slice(0, 8) ?? "(none)"} -> ${result.to.slice(0, 8)}\n` +
       `  files     +${result.added.length} ~${result.updated.length} -${result.removed.length}\n` +
-      `  agent     pslim written; default_agent ${setup.defaultAgent}; subagent ${setup.subAgentModel}`,
+      `  agent     pslim (subagent, model ${setup.model ?? "inherit"})`,
   )
 }
 

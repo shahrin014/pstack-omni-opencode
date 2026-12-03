@@ -18,19 +18,21 @@ From `shahrin014/pstack-slim`, into the OpenCode config directory for the chosen
 | `agents/`           | `<project>/.opencode/agents/` | `~/.config/opencode/agents/` |
 
 `skills/pslim-mode`, the twenty-two playbooks, and every sister skill install as OpenCode
-skills. The adapter then renders the OpenCode agents and default app the way `/setup-pstack`
-does:
+skills. The adapter then mirrors what the pstack-slim `/setup-pstack` skill does for OpenCode
+on the latest release (which named the delegate `pslim`):
 
-- **`pslim`** (the agent, `mode: primary`) is written to `agents/pslim.md`. It loads the
-  `pslim-mode` skill every session and is set as `"default_agent": "pslim"` in the scope's
-  `opencode.json(c)`, so sessions start as Pslim.
-- **`pslim-agent`** (the delegate, `mode: subagent`) is the file `pslim-mode` spawns for
-  code and helper tasks. It is registered with `mode: subagent`.
-- Model lines are resolved from `~/.config/pstack/models.json` (the file `/setup-pstack`
-  writes) for the `judgment and prose` role on `pslim` and the `feature, refactoring` role
-  on `pslim-agent`. When the file is absent or a role is `inherit-parent`, the agent gets no
-  model line and inherits the session model; the adapter never writes a model it has not
-  confirmed.
+- **`pslim`** (the agent) is installed to `agents/pslim.md` and adapted for OpenCode:
+  `mode: subagent`, the Cursor-only `is_background` and `model:` slug are removed, and a
+  `provider/model#variant` model line is applied from the `feature, refactoring` role in
+  `~/.config/pstack/models.json` when one is confirmed. It is a **delegate** that `pslim-mode`
+  spawns for code and helper tasks. A session gets the pslim style by asking for `@pslim-mode`;
+  a delegate cannot be the default agent, so no `default_agent` is set (an older adapter version
+  set one, and upgrading removes the leftover `"default_agent": "pslim"`).
+
+Model lines are resolved from `~/.config/pstack/models.json` (the file `/setup-pstack`
+writes) for the `feature, refactoring` role. When the file is absent or the role is
+`inherit-parent`, the agent gets no model line and inherits the session model; the adapter
+never writes a model it has not confirmed.
 
 Project and global installs each get their own target directories and their own state, so
 the two never collide.
@@ -72,7 +74,7 @@ Install both and each scope updates independently with its own state.
 ## Choosing a source ref and update behavior
 
 The adapter picks the source from the `ref` option, which defaults to the pinned
-release tag `v0.20.0`. Set it in the plugin `options` block or pass `--ref` on the CLI.
+release tag `v0.21.0`. Set it in the plugin `options` block or pass `--ref` on the CLI.
 
 - **Pinned ref (the default, a tag or a full commit SHA).** The adapter resolves the
   ref once, records the resolved commit, and stops re-fetching it. A tag or commit cannot
@@ -127,17 +129,18 @@ watches them, so changes apply on the next reload without reinstalling. Editing 
 itself may need `opencode service restart`. `/reload` forces a full reload if a skill or the
 `pslim` agent does not appear immediately.
 
-`pstack-slim` comes from a Cursor-oriented upstream, so `agents/pslim-agent.md` ships with a
-Cursor `model:` slug and no `mode`. The adapter rewrites it for OpenCode: it sets
-`mode: subagent`, replaces the Cursor `model:` with `provider/model#variant` from
-`/setup-pstack`'s config, or drops the model line so the delegate inherits the session model.
-`pslim.md` is written by the adapter itself, so there is no separate `/setup-pstack` step to
-run. Skill content is harness-neutral and loads as-is.
+`pstack-slim` comes from a Cursor-oriented upstream, so `agents/pslim.md` ships as a
+delegate with a Cursor `model:` slug and no `mode`. The adapter rewrites it for OpenCode: it
+sets `mode: subagent`, drops the Cursor-only `is_background` and `model:` slug, and applies
+`provider/model#variant` from `/setup-pstack`'s config, or drops the model line so the
+delegate inherits the session model. There is no separate `/setup-pstack` step to run, and no
+`default_agent` is set (a delegate cannot be the default; sessions load the pslim style with
+`@pslim-mode`).
 
-The `pslim` agent written by the adapter is not tracked in the sync manifest (it is a setup
-artifact, not an upstream file), so it survives until you remove it yourself. Re-running any
-sync or update re-renders it, keeps `default_agent: "pslim"`, and refreshes model lines if
-`~/.config/pstack/models.json` changed.
+`pslim.md` is a synced upstream file, so it is owned by the adapter like any other installed
+skill and is removed by uninstall. That means any local edit you make to it is overwritten on
+the next update (the manifest lists it as owned); to keep a custom model, set the role in
+`~/.config/pstack/models.json` instead, which the adapter reads and applies.
 
 ## Development
 
