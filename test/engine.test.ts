@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { defaultStateDir, sync, uninstall, type SyncConfig } from "../src/engine.ts"
 import { SourceRepo, cleanup, tmp, writeTree, git } from "./helpers.ts"
@@ -102,6 +102,31 @@ function gitCommit(dir: string, msg: string): void {
   git(dir, ["add", "-A"])
   git(dir, ["commit", "-q", "-m", msg])
 }
+
+test("a removed skill's empty directory is pruned on update", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  writeTree(src.dir, { "skills/old/SKILL.md": "---\nname: old\ndescription: old\n---\n\n# Old\n" })
+  gitCommit(src.dir, "old skill")
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    await sync(c)
+    assert.ok(existsSync(join(target, "skills/old/SKILL.md")))
+
+    rmSync(join(src.dir, "skills/old"), { recursive: true, force: true })
+    writeTree(src.dir, { "skills/new/SKILL.md": "---\nname: new\ndescription: new\n---\n\n# New\n" })
+    gitCommit(src.dir, "replace old with new")
+
+    const res = await sync(c)
+    assert.equal(res.status, "updated")
+    assert.ok(!existsSync(join(target, "skills/old")), "empty removed skill directory is pruned")
+    assert.ok(existsSync(join(target, "skills/new/SKILL.md")))
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
 
 // ---------------------------------------------------------------- idempotent
 

@@ -7,7 +7,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs"
-import { join, dirname } from "node:path"
+import { join, dirname, resolve, sep } from "node:path"
 import { ensureSource, fetchSource, resolveRef, exportSubdirs, presentSubdirs } from "./git.ts"
 import { loadManifest, saveManifest, type Manifest } from "./manifest.ts"
 
@@ -98,6 +98,20 @@ function isEmptyTree(dir: string): boolean {
   return listFiles(dir).length === 0
 }
 
+/**
+ * Remove the now-empty directories above a removed file, stopping at root.
+ * Only directories with no files anywhere beneath them are removed, so user
+ * files, unrelated skills, and the target root itself are never touched.
+ */
+function pruneEmptyParents(root: string, rel: string): void {
+  let dir = dirname(join(root, rel))
+  const stop = resolve(root)
+  while (dir.startsWith(stop + sep) && existsSync(dir) && isEmptyTree(dir)) {
+    rmSync(dir, { recursive: true, force: true })
+    dir = dirname(dir)
+  }
+}
+
 /** Stage a source commit into stateDir/staging/<commit> and report the desired file set. */
 function stageCommit(
   cfg: SyncConfig,
@@ -173,6 +187,7 @@ function applyChanges(cfg: SyncConfig, prev: Manifest | null, staged: { desired:
   }
   for (const rel of removed) {
     rmSync(join(cfg.targetRoot, rel), { force: true })
+    pruneEmptyParents(cfg.targetRoot, rel)
   }
   // Prune owned dirs that are no longer installed and now empty, so removed skills
   // disappear without touching unrelated or user-authored files.
@@ -313,6 +328,7 @@ export async function uninstall(cfg: SyncConfig): Promise<UninstallResult> {
   if (prev) {
     for (const rel of prev.files) {
       rmSync(join(cfg.targetRoot, rel), { force: true })
+      pruneEmptyParents(cfg.targetRoot, rel)
     }
     for (const d of prev.dirs) {
       const full = join(cfg.targetRoot, d)
