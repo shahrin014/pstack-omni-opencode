@@ -1,4 +1,4 @@
-// Compute the next release version for pstack-slim-opencode and write it to
+// Compute the next release version for pstack-omni-opencode and write it to
 // package.json, or skip when nothing user-facing changed.
 //
 // Bump rules (conventional commits, applied to subjects since the last release tag):

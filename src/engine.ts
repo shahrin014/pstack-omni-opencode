@@ -214,7 +214,7 @@ async function acquireLock(stateDir: string): Promise<() => void> {
 }
 
 /**
- * Synchronize the pstack-slim skills into the target skills root. Safe to run
+ * Synchronize the pstack-omni skills into the target skills root. Safe to run
  * repeatedly, from a crash, or after an interrupted update.
  */
 export async function sync(cfg: SyncConfig): Promise<SyncResult> {

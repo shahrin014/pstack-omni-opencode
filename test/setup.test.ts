@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { renderSetup, resolveModelFor } from "../src/setup.ts"
+import { adaptDelegateAgent, renderSetup, resolveModelFor } from "../src/setup.ts"
 import { cleanup, tmp } from "./helpers.ts"
 
 function cfg(): { targetRoot: string; stateDir: string } {
@@ -10,23 +10,23 @@ function cfg(): { targetRoot: string; stateDir: string } {
   return { targetRoot, stateDir: join(targetRoot, ".pstack-slim") }
 }
 
-function writeDelegate(targetRoot: string, content: string): void {
+function writeDelegate(targetRoot: string, content: string, name = "pstack-omni.md"): void {
   mkdirSync(join(targetRoot, "agents"), { recursive: true })
-  writeFileSync(join(targetRoot, "agents/pslim.md"), content)
+  writeFileSync(join(targetRoot, "agents", name), content)
 }
 
 const OPUS = { model: "claude-opus-5-5", level: "xhigh", variant: "fast" }
 
-// A pslim.md as v0.21.0 ships it: a delegate with Cursor-only fields.
+// A pstack-omni.md as it ships: a delegate with Cursor-only fields.
 const DELEGATE = [
   "---",
-  "name: pslim",
+  "name: pstack-omni",
   "description: delegate subagent",
   "is_background: true",
   "model: claude-opus-5-5-xhigh-fast",
   "---",
   "",
-  "# Pslim subagent",
+  "# PStack Omni subagent",
   "",
   "body",
 ].join("\n")
@@ -39,33 +39,60 @@ test("model resolution maps a recognized family to provider/model#level", () => 
   assert.equal(resolveModelFor("swarm workers", null), null)
 })
 
-test("adaptPslimAgent turns the v0.21.0 delegate into an OpenCode subagent", () => {
+test("adaptDelegateAgent turns the delegate into an OpenCode subagent", () => {
   const c = cfg()
   try {
     writeDelegate(c.targetRoot, DELEGATE)
     const res = renderSetup(c, { roleModels: { "feature, refactoring": OPUS } })
-    assert.equal(res.pslimAgent, true)
+    assert.equal(res.agent, true)
     assert.equal(res.model, "anthropic/claude-opus-5-5#xhigh")
-    const text = readFileSync(join(c.targetRoot, "agents/pslim.md"), "utf8")
+    const text = readFileSync(join(c.targetRoot, "agents/pstack-omni.md"), "utf8")
     assert.match(text, /mode: subagent/)
     assert.ok(!/is_background/.test(text), "Cursor is_background removed")
     assert.ok(!/claude-opus-5-5-xhigh-fast/.test(text), "Cursor slug replaced")
     assert.match(text, /model: anthropic\/claude-opus-5-5#xhigh/)
-    assert.match(text, /# Pslim subagent/, "body left alone")
+    assert.match(text, /# PStack Omni subagent/, "body left alone")
   } finally {
     cleanup(c.targetRoot)
   }
 })
 
-test("adaptPslimAgent removes the model line for inherit-parent, keeps body", () => {
+test("adaptDelegateAgent removes the model line for inherit-parent, keeps body", () => {
   const c = cfg()
   try {
-    const p = join(c.targetRoot, "agents/pslim.md")
+    const p = join(c.targetRoot, "agents/pstack-omni.md")
     writeDelegate(c.targetRoot, DELEGATE)
     const res = renderSetup(c, { roleModels: { "feature, refactoring": { model: "inherit-parent" } } })
     assert.equal(res.model, null)
     assert.doesNotMatch(readFileSync(p, "utf8"), /model:/)
-    assert.match(readFileSync(p, "utf8"), /# Pslim subagent/)
+    assert.match(readFileSync(p, "utf8"), /# PStack Omni subagent/)
+  } finally {
+    cleanup(c.targetRoot)
+  }
+})
+
+test("the pre-rename agents/pslim.md is still adapted as a fallback", () => {
+  const c = cfg()
+  try {
+    writeDelegate(c.targetRoot, DELEGATE.replace("name: pstack-omni", "name: pslim"), "pslim.md")
+    const res = renderSetup(c, { roleModels: { "feature, refactoring": OPUS } })
+    assert.equal(res.agent, true)
+    assert.equal(res.model, "anthropic/claude-opus-5-5#xhigh")
+    assert.match(readFileSync(join(c.targetRoot, "agents/pslim.md"), "utf8"), /mode: subagent/)
+  } finally {
+    cleanup(c.targetRoot)
+  }
+})
+
+test("the current delegate wins when both filenames exist", () => {
+  const c = cfg()
+  try {
+    writeDelegate(c.targetRoot, DELEGATE, "pslim.md")
+    writeDelegate(c.targetRoot, DELEGATE)
+    const res = renderSetup(c, { roleModels: {} })
+    assert.equal(res.agent, true)
+    // Only the current file is adapted; the legacy one is left untouched.
+    assert.match(readFileSync(join(c.targetRoot, "agents/pslim.md"), "utf8"), /is_background: true/)
   } finally {
     cleanup(c.targetRoot)
   }
@@ -76,7 +103,7 @@ test("no default_agent is introduced when the config already has one for another
   try {
     writeFileSync(join(c.targetRoot, "opencode.json"), '{\n  "default_agent": "something-else"\n}\n')
     writeDelegate(c.targetRoot, DELEGATE)
-    const res = renderSetup(c, {})
+    const res = renderSetup(c, { roleModels: {} })
     assert.equal(res.defaultAgent, "left")
     assert.match(readFileSync(join(c.targetRoot, "opencode.json"), "utf8"), /"default_agent": "something-else"/)
   } finally {
@@ -84,27 +111,43 @@ test("no default_agent is introduced when the config already has one for another
   }
 })
 
-test("a leftover default_agent: pslim is removed (delegate cannot be a default)", () => {
+for (const name of ["pstack-omni", "pslim"]) {
+  test(`a leftover default_agent: ${name} is removed (delegate cannot be a default)`, () => {
+    const c = cfg()
+    try {
+      writeFileSync(join(c.targetRoot, "opencode.json"), `{\n  "default_agent": "${name}",\n  "model": "foo"\n}\n`)
+      writeDelegate(c.targetRoot, DELEGATE)
+      renderSetup(c, { roleModels: {} })
+      const text = readFileSync(join(c.targetRoot, "opencode.json"), "utf8")
+      assert.ok(!/"default_agent"/.test(text))
+      assert.match(text, /"model": "foo"/, "other keys preserved")
+    } finally {
+      cleanup(c.targetRoot)
+    }
+  })
+}
+
+test("renderSetup is a no-op for the agent when no delegate file exists (sync owns it)", () => {
   const c = cfg()
   try {
-    writeFileSync(join(c.targetRoot, "opencode.json"), '{\n  "default_agent": "pslim",\n  "model": "foo"\n}\n')
-    writeDelegate(c.targetRoot, DELEGATE)
-    renderSetup(c, {})
-    const text = readFileSync(join(c.targetRoot, "opencode.json"), "utf8")
-    assert.ok(!/"default_agent"/.test(text))
-    assert.match(text, /"model": "foo"/, "other keys preserved")
+    const res = renderSetup(c, { roleModels: {} })
+    assert.equal(res.agent, false)
+    assert.equal(res.model, null)
+    assert.ok(!existsSync(join(c.targetRoot, "agents/pstack-omni.md")))
+    assert.ok(!existsSync(join(c.targetRoot, "agents/pslim.md")))
   } finally {
     cleanup(c.targetRoot)
   }
 })
 
-test("renderSetup is a no-op for the agent when pslim.md is absent (sync owns it)", () => {
+test("adaptDelegateAgent returns applied=false for a file without frontmatter", () => {
   const c = cfg()
   try {
-    const res = renderSetup(c, {})
-    assert.equal(res.pslimAgent, false)
+    const p = join(c.targetRoot, "plain.md")
+    writeFileSync(p, "no frontmatter")
+    const res = adaptDelegateAgent(p, null)
+    assert.equal(res.applied, false)
     assert.equal(res.model, null)
-    assert.ok(!existsSync(join(c.targetRoot, "agents/pslim.md")))
   } finally {
     cleanup(c.targetRoot)
   }

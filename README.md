@@ -1,16 +1,16 @@
-# pstack-slim-opencode
+# pstack-omni-opencode
 
-An [OpenCode](https://opencode.ai) Git plugin that installs the `shahrin014/pstack-slim`
-skills and the `pslim` agent into OpenCode, and keeps them up to date with the
-`pstack-slim` repository. It also does what the pstack-slim `/setup-pstack` skill does for
+An [OpenCode](https://opencode.ai) Git plugin that installs the `shahrin014/pstack-omni`
+skills and the `pstack-omni` agent into OpenCode, and keeps them up to date with the
+`pstack-omni` repository. It also does what the pstack-omni `/setup-pstack` skill does for
 OpenCode, so one install leaves you with a working agent.
 
-It is an adapter, not a copy. The pstack-slim content is fetched from Git and never
+It is an adapter, not a copy. The pstack-omni content is fetched from Git and never
 committed here. Nothing is published to npm and no npm package is required to install it.
 
 ## What it installs
 
-From `shahrin014/pstack-slim`, into the OpenCode config directory for the chosen scope:
+From `shahrin014/pstack-omni`, into the OpenCode config directory for the chosen scope:
 
 | Source subdirectory | Installed to (project)       | Installed to (global)       |
 | ------------------- | ---------------------------- | --------------------------- |
@@ -18,16 +18,20 @@ From `shahrin014/pstack-slim`, into the OpenCode config directory for the chosen
 | `agents/`           | `<project>/.opencode/agents/` | `~/.config/opencode/agents/` |
 
 `skills/pslim-mode`, the twenty-two playbooks, and every sister skill install as OpenCode
-skills. The adapter then mirrors what the pstack-slim `/setup-pstack` skill does for OpenCode
-on the latest release (which named the delegate `pslim`):
+skills. The adapter then mirrors what the pstack-omni `/setup-pstack` skill does for
+OpenCode:
 
-- **`pslim`** (the agent) is installed to `agents/pslim.md` and adapted for OpenCode:
-  `mode: subagent`, the Cursor-only `is_background` and `model:` slug are removed, and a
-  `provider/model#variant` model line is applied from the `feature, refactoring` role in
-  `~/.config/pstack/models.json` when one is confirmed. It is a **delegate** that `pslim-mode`
-  spawns for code and helper tasks. A session gets the pslim style by asking for `@pslim-mode`;
-  a delegate cannot be the default agent, so no `default_agent` is set (an older adapter version
-  set one, and upgrading removes the leftover `"default_agent": "pslim"`).
+- **`pstack-omni`** (the agent) is installed from `agents/pstack-omni.md` and adapted for
+  OpenCode: `mode: subagent`, the Cursor-only `is_background` and `model:` slug are
+  removed, and a `provider/model#variant` model line is applied from the
+  `feature, refactoring` role in `~/.config/pstack/models.json` when one is confirmed. It is
+  a **delegate** that `pslim-mode` spawns for code and helper tasks. A session gets the
+  pstack-omni style by asking for `@pslim-mode`; a delegate cannot be the default agent, so
+  no `default_agent` is set (an older adapter version set one, and upgrading removes the
+  leftover `"default_agent": "pslim"` or `"default_agent": "pstack-omni"`).
+
+Releases before the rename shipped the delegate as `agents/pslim.md`. The adapter still
+finds that file when it is present, so an install pinned to an old tag keeps working.
 
 Model lines are resolved from `~/.config/pstack/models.json` (the file `/setup-pstack`
 writes) for the `feature, refactoring` role. When the file is absent or the role is
@@ -47,7 +51,7 @@ Both installs use OpenCode's Git plugin support; pick one or both.
 ### Global
 
 ```sh
-opencode plugin add github:shahrin014/pstack-slim-opencode#main
+opencode plugin add github:shahrin014/pstack-omni-opencode#main
 ```
 
 `opencode plugin add` clones the adapter from Git and loads it for every project. On
@@ -58,7 +62,7 @@ startup it syncs `skills/` and `agents/` into `~/.config/opencode/`.
 Clone the adapter where OpenCode discovers it and sync that project:
 
 ```sh
-git clone https://github.com/shahrin014/pstack-slim-opencode .opencode/plugins/pstack-slim-opencode
+git clone https://github.com/shahrin014/pstack-omni-opencode .opencode/plugins/pstack-omni-opencode
 ```
 
 A plugin directory under `.opencode/plugins/` loads automatically for that project. It
@@ -74,17 +78,18 @@ Install both and each scope updates independently with its own state.
 ## Choosing a source ref and update behavior
 
 The adapter picks the source from the `ref` option, which defaults to the pinned
-release tag `v0.21.0`. Set it in the plugin `options` block or pass `--ref` on the CLI.
+release tag `v0.22.0`, the first release under the pstack-omni name. Set it in the plugin
+`options` block or pass `--ref` on the CLI.
 
-- **Pinned ref (the default, a tag or a full commit SHA).** The adapter resolves the
-  ref once, records the resolved commit, and stops re-fetching it. A tag or commit cannot
-  drift, so a pinned install never moves skill content on its own. Bump the pin explicitly
-  to upgrade, e.g. point it at a newer release tag or at `main` to follow the latest.
+- **Pinned ref (a tag or a full commit SHA).** The adapter resolves the ref once, records
+  the resolved commit, and stops re-fetching it. A tag or commit cannot drift, so a pinned
+  install never moves skill content on its own. Bump the pin explicitly to upgrade, e.g.
+  point it at a newer release tag or at `main` to follow the latest.
 - **Moving ref (a branch, e.g. `main`).** Every sync fetches the branch and, when the
   head commit differs from the manifest, stages and applies the change. This follows the
   current head, which moves on every upstream merge.
 
-Pinning matters when pstack-slim's head changes often and you want a stable installation.
+Pinning matters when pstack-omni's head changes often and you want a stable installation.
 
 ## When updates happen
 
@@ -101,7 +106,7 @@ From a checkout of this repository:
 
 ```sh
 node src/cli.ts sync   --scope=global                 # sync now
-node src/cli.ts update --ref=v0.18.0                  # move a pin / refresh
+node src/cli.ts update --ref=v0.22.0                  # move a pin / refresh
 node src/cli.ts status --scope=global                 # show installed ref + commit
 node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 ```
@@ -127,20 +132,20 @@ node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 OpenCode discovers `skills/` and `agents/` under the config directories automatically and
 watches them, so changes apply on the next reload without reinstalling. Editing the plugin
 itself may need `opencode service restart`. `/reload` forces a full reload if a skill or the
-`pslim` agent does not appear immediately.
+`pstack-omni` agent does not appear immediately.
 
-`pstack-slim` comes from a Cursor-oriented upstream, so `agents/pslim.md` ships as a
+`pstack-omni` comes from a Cursor-oriented upstream, so `agents/pstack-omni.md` ships as a
 delegate with a Cursor `model:` slug and no `mode`. The adapter rewrites it for OpenCode: it
 sets `mode: subagent`, drops the Cursor-only `is_background` and `model:` slug, and applies
 `provider/model#variant` from `/setup-pstack`'s config, or drops the model line so the
 delegate inherits the session model. There is no separate `/setup-pstack` step to run, and no
-`default_agent` is set (a delegate cannot be the default; sessions load the pslim style with
-`@pslim-mode`).
+`default_agent` is set (a delegate cannot be the default; sessions load the pstack-omni style
+with `@pslim-mode`).
 
-`pslim.md` is a synced upstream file, so it is owned by the adapter like any other installed
-skill and is removed by uninstall. That means any local edit you make to it is overwritten on
-the next update (the manifest lists it as owned); to keep a custom model, set the role in
-`~/.config/pstack/models.json` instead, which the adapter reads and applies.
+`pstack-omni.md` is a synced upstream file, so it is owned by the adapter like any other
+installed skill and is removed by uninstall. That means any local edit you make to it is
+overwritten on the next update (the manifest lists it as owned); to keep a custom model, set
+the role in `~/.config/pstack/models.json` instead, which the adapter reads and applies.
 
 ## Development
 

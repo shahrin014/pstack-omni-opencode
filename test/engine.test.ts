@@ -29,7 +29,7 @@ function cfg(source: string, opts: Partial<SyncConfig> = {}): SyncConfig {
 }
 
 const PKG_AGENTS = {
-  "agents/pslim.md": "---\nmodel: claude-opus-5-5\nmode: subagent\n---\n\npslim agent v1\n",
+  "agents/pstack-omni.md": "---\nmodel: claude-opus-5-5\nmode: subagent\n---\n\npstack-omni agent v1\n",
 }
 
 const TARGETS: { name: string; scope: "project" | "global" }[] = [
@@ -40,7 +40,7 @@ const TARGETS: { name: string; scope: "project" | "global" }[] = [
 // ---------------------------------------------------------------- installs
 
 for (const t of TARGETS) {
-  test(`clean ${t.name} install syncs skills and the Pslim agent`, async () => {
+  test(`clean ${t.name} install syncs skills and the PStack Omni agent`, async () => {
     const src = new SourceRepo()
     src.version(1)
     writeTree(src.dir, PKG_AGENTS)
@@ -54,14 +54,14 @@ for (const t of TARGETS) {
       // Skills land where OpenCode scans them.
       assert.ok(readFileSync(join(target, "skills/alpha/SKILL.md"), "utf8").includes("# Alpha v1"))
       assert.ok(existsSync(join(target, "skills/beta/SKILL.md")))
-      // The Pslim agent lands where OpenCode registers agents.
-      assert.ok(existsSync(join(target, "agents/pslim.md")))
+      // The PStack Omni agent lands where OpenCode registers agents.
+      assert.ok(existsSync(join(target, "agents/pstack-omni.md")))
       assert.ok(existsSync(join(target, ".pstack-slim/manifest.json")))
       const m = JSON.parse(readFileSync(join(target, ".pstack-slim/manifest.json"), "utf8"))
       assert.equal(m.resolvedCommit, src.sha())
       assert.equal(m.ref, "main")
       assert.ok(m.files.includes("skills/alpha/SKILL.md"))
-      assert.ok(m.files.includes("agents/pslim.md"))
+      assert.ok(m.files.includes("agents/pstack-omni.md"))
     } finally {
       cleanup(src.dir)
       cleanup(target)
@@ -280,7 +280,7 @@ test("installed content lands where OpenCode discovers skills and agents", async
     assert.ok(existsSync(join(target, "skills/alpha/SKILL.md")))
     assert.ok(existsSync(join(target, "skills/beta/SKILL.md")))
     // The agent file is under agents/.
-    assert.ok(existsSync(join(target, "agents/pslim.md")))
+    assert.ok(existsSync(join(target, "agents/pstack-omni.md")))
     // The state dir is hidden and holds no SKILL.md, so it is not scanned.
     const stateFiles = readdirSync(state)
     assert.equal(stateFiles.includes("SKILL.md"), false)

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-export function tmp(base = "pslim-test-"): string {
+export function tmp(base = "pstack-omni-test-"): string {
   return mkdtempSync(join(tmpdir(), base))
 }
 
@@ -35,12 +35,12 @@ export function writeTree(root: string, files: Files): void {
   }
 }
 
-/** A fake pstack-slim source repo built at a versioned skill tree. */
+/** A fake pstack-omni source repo built at a versioned skill tree. */
 export class SourceRepo {
   dir: string
 
   constructor() {
-    this.dir = tmp("pslim-src-")
+    this.dir = tmp("pstack-omni-src-")
     git(this.dir, ["init", "-q", "-b", "main"])
     git(this.dir, ["config", "user.email", "test@example.com"])
     git(this.dir, ["config", "user.name", "T"])

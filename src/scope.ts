@@ -13,14 +13,17 @@ export interface PluginOptions {
   syncSubdirs?: string[]
 }
 
-export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-slim"
+export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-omni"
 /**
  * The default source ref to install. A tag (or full commit) is pinned: the
  * adapter resolves it once and never moves skill content on its own. Set `ref`
  * to a branch name (e.g. "main") to follow the moving head instead.
+ *
+ * v0.22.0 is the first release under the pstack-omni name. An install pinned
+ * to an older tag still works: setup falls back to the pre-rename agent file.
  */
-export const DEFAULT_REF = "v0.21.0"
-/** Subdirectories synced from pstack-slim. `skills` and `agents` are the pstack-slim content OpenCode loads. */
+export const DEFAULT_REF = "v0.22.0"
+/** Subdirectories synced from pstack-omni. `skills` and `agents` are the pstack-omni content OpenCode loads. */
 export const DEFAULT_SUBDIRS = ["skills", "agents"]
 
 /** The OpenCode global config directory, honoring XDG_CONFIG_HOME. */

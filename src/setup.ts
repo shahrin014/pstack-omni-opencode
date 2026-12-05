@@ -1,8 +1,9 @@
-// Render the OpenCode `pslim` agent, mirroring what pstack-slim's latest
-// `/setup-pstack` skill does for OpenCode. Since the v0.21.0 upstream renamed
-// the delegate to `agents/pslim.md`, `pslim` is a *delegate* subagent, not a
-// primary agent, and no `default_agent` is set. The plugin runs this after
-// every sync so a single install leaves OpenCode with a working `pslim` agent.
+// Render the OpenCode `pstack-omni` agent, mirroring what the pstack-omni
+// `/setup-pstack` skill does for OpenCode. The delegate is `agents/pstack-omni.md`
+// (older releases shipped it as `agents/pslim.md`, which is still picked up as a
+// fallback), and it is a *delegate* subagent, not a primary agent, so no
+// `default_agent` is set. The plugin runs this after every sync so a single
+// install leaves OpenCode with a working `pstack-omni` agent.
 //
 // Model lines come from `~/.config/pstack/models.json`, the file `/setup-pstack`
 // writes. When the role is absent or `inherit-parent`, or maps to a family this
@@ -26,13 +27,16 @@ export interface SetupOptions {
 }
 
 export interface RenderResult {
-  /** Whether agents/pslim.md exists and was adapted for OpenCode. */
-  pslimAgent: boolean
-  /** The model line applied to pslim.md, if any. */
+  /** Whether a delegate agent file exists and was adapted for OpenCode. */
+  agent: boolean
+  /** The model line applied to the delegate, if any. */
   model: string | null
-  /** Whether this scope's opencode config still points default_agent at pslim. */
+  /** Whether this scope's opencode config still points default_agent at the delegate. */
   defaultAgent: "left" | "removed"
 }
+
+/** Delegate filenames in preference order: current first, pre-rename fallback last. */
+const DELEGATE_FILES = ["pstack-omni.md", "pslim.md"] as const
 
 export function defaultModelsPath(env: NodeJS.ProcessEnv = process.env): string {
   const home = env.HOME ?? homedir()
@@ -51,7 +55,7 @@ export function loadRoleModels(env: NodeJS.ProcessEnv = process.env, path = defa
 }
 
 // Family name -> provider/model, the families setup recognizes. Keep this in
-// sync with the pstack-slim defaults; unknown families resolve to no model.
+// sync with the pstack-omni defaults; unknown families resolve to no model.
 const FAMILY_TO_PROVIDER: Record<string, string> = {
   "claude-opus-5-5": "anthropic/claude-opus-5-5",
   "claude-fable-5-2": "anthropic/claude-fable-5-2",
@@ -68,6 +72,15 @@ export function resolveModelFor(role: string, roleModels: RoleModels | null): st
   const provider = FAMILY_TO_PROVIDER[single.model]
   if (!provider) return null
   return single.level ? `${provider}#${single.level}` : provider
+}
+
+/** Find the installed delegate, preferring the current name over the legacy one. */
+export function findDelegateFile(agentsDir: string): string | null {
+  for (const name of DELEGATE_FILES) {
+    const p = join(agentsDir, name)
+    if (existsSync(p)) return p
+  }
+  return null
 }
 
 /** Set, replace, or remove a frontmatter field (`value === null` removes it). */
@@ -106,13 +119,13 @@ function setFrontmatterLine(text: string, field: string, value: string | null): 
 }
 
 /**
- * Adapt the synced `agents/pslim.md` delegate for OpenCode. Since the
- * v0.21.0 file ships Cursor-only fields (`is_background`, a Cursor `model:`
- * slug) and no `mode`, set `mode: subagent`, drop `is_background`, and replace
- * the model line from the `feature, refactoring` role (or remove it when that
- * role is `inherit-parent`). Leave the body alone, matching setup.
+ * Adapt the synced delegate for OpenCode. The upstream file ships Cursor-only
+ * fields (`is_background`, a Cursor `model:` slug) and no `mode`, so set
+ * `mode: subagent`, drop `is_background`, and replace the model line from the
+ * `feature, refactoring` role (or remove it when that role is `inherit-parent`).
+ * Leave the body alone, matching setup.
  */
-export function adaptPslimAgent(filePath: string, roleModels: RoleModels | null): { applied: boolean; model: string | null } {
+export function adaptDelegateAgent(filePath: string, roleModels: RoleModels | null): { applied: boolean; model: string | null } {
   if (!existsSync(filePath)) return { applied: false, model: null }
   const text = readFileSync(filePath, "utf8")
   if (!/^---/.test(text)) return { applied: false, model: null }
@@ -126,32 +139,36 @@ export function adaptPslimAgent(filePath: string, roleModels: RoleModels | null)
 
 /**
  * A delegate cannot be a default agent, so ensure the scope's opencode config no
- * longer points `default_agent` at `pslim` (an earlier adapter version set it).
- * Only that exact key is touched.
+ * longer points `default_agent` at it. Handles both the current name and the
+ * pre-rename `pslim` leftover. Only that exact key is touched.
  */
-export function removeDefaultAgentPslim(configRoot: string): "left" | "removed" {
+export function removeDefaultAgentDelegate(configRoot: string): "left" | "removed" {
   const candidates = ["opencode.jsonc", "opencode.json"]
   const file = candidates.find((f) => existsSync(join(configRoot, f)))
   if (!file) return "left"
   const p = join(configRoot, file)
   const text = readFileSync(p, "utf8")
-  if (!/"default_agent"\s*:\s*"pslim"/.test(text)) return "left"
+  const key = /"default_agent"\s*:\s*"(?:pslim|pstack-omni)"/
+  if (!key.test(text)) return "left"
   const cleaned = text
-    .replace(/^\s*"default_agent"\s*:\s*"pslim",?\s*$/gm, "")
+    .replace(/^\s*"default_agent"\s*:\s*"(?:pslim|pstack-omni)",?\s*$/gm, "")
     .replace(/,\s*,/g, ",")
     .replace(/,(?=\s*[}\]])/g, "")
   writeFileSync(p, cleaned)
   return "removed"
 }
 
-/** Render the pslim agent for the scope's config dir. */
+/** Render the delegate agent for the scope's config dir. */
 export function renderSetup(cfg: SyncConfig, opts: SetupOptions = {}): RenderResult {
   const roleModels = opts.roleModels ?? loadRoleModels()
   const agentsDir = join(cfg.targetRoot, "agents")
   mkdirSync(agentsDir, { recursive: true })
 
-  const { applied, model } = adaptPslimAgent(join(agentsDir, "pslim.md"), roleModels)
-  const defaultAgent = removeDefaultAgentPslim(cfg.targetRoot)
+  const file = findDelegateFile(agentsDir)
+  const { applied, model } = file
+    ? adaptDelegateAgent(file, roleModels)
+    : { applied: false, model: null }
+  const defaultAgent = removeDefaultAgentDelegate(cfg.targetRoot)
 
-  return { pslimAgent: applied, model, defaultAgent }
+  return { agent: applied, model, defaultAgent }
 }

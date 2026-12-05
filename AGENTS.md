@@ -1,13 +1,13 @@
 # AGENTS.md
 
 Read this before changing anything. This adapter repo installs and updates the
-pstack-slim skills into OpenCode without copying the content here.
+pstack-omni skills into OpenCode without copying the content here.
 
 ## What this repo is
 
-`pstack-slim-opencode` is an OpenCode Git plugin. Its one job is to keep an OpenCode
-installation's pstack-slim content current by syncing `skills/` and `agents/` from
-`shahrin014/pstack-slim`. The canonical skill and agent content stays upstream; nothing
+`pstack-omni-opencode` is an OpenCode Git plugin. Its one job is to keep an OpenCode
+installation's pstack-omni content current by syncing `skills/` and `agents/` from
+`shahrin014/pstack-omni`. The canonical skill and agent content stays upstream; nothing
 here duplicates it.
 
 The meaningful code is the **engine** at `src/engine.ts`, which is pure TypeScript and has
@@ -20,8 +20,8 @@ else is a thin shell around it:
 - `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
   dir to populate for project vs global scope).
 - `src/setup.ts` - mirrors what `/setup-pstack` does on OpenCode: adapts the synced
-  `agents/pslim.md` delegate (mode: subagent, resolved model) and cleans up any leftover
-  `default_agent`.
+  `agents/pstack-omni.md` delegate (mode: subagent, resolved model), falls back to the
+  pre-rename `agents/pslim.md`, and cleans up any leftover `default_agent`.
 - `src/index.ts` - the OpenCode plugin entrypoint, a thin un-verified runtime wrapper.
 - `src/cli.ts` - a manual `sync` / `update` / `status` / `uninstall` driver.
 
@@ -43,6 +43,10 @@ tests in `test/engine.test.ts` pin down:
 Two invariants matter most: **only files in the manifest are touched**, and **a manifest is
 only written after a successful apply**, so an interrupted update converges on the next run.
 
+The state directory is still `.pstack-slim` for compatibility with existing installs.
+Renaming it needs a migration (read the old manifest, move state) so an upgrade does not
+orphan the files the adapter already owns.
+
 ## Conventions
 
 - The engine imports only `node:` builtins, so tests run with plain `node` type-stripping
@@ -51,7 +55,8 @@ only written after a successful apply**, so an interrupted update converges on t
 - Keep `@opencode/plugin` usage guarded and unverified; the runtime cannot be tested in
   this repo's test harness.
 - Every behavior claim in this file and the README should be backed by a test in
-  `test/engine.test.ts` (build the fixture source repo with `test/helpers.ts`).
+  `test/engine.test.ts` or `test/setup.test.ts` (build the fixture source repo with
+  `test/helpers.ts`).
 
 ## Verify before commit
 

@@ -1,4 +1,4 @@
-// Manual driver for the pstack-slim-opencode adapter.
+// Manual driver for the pstack-omni-opencode adapter.
 //
 // The OpenCode plugin runs a sync at server startup. This CLI lets you trigger
 // a sync, an update, a status check, or an uninstall by hand, from cron, or
@@ -63,11 +63,11 @@ async function main(): Promise<void> {
     const { loadManifest } = await import("./manifest.ts")
     const m = loadManifest(cfg.stateDir)
     if (!m) {
-      console.log(`pstack-slim-opencode: not installed (scope=${cfg.scope}, target=${cfg.targetRoot})`)
+      console.log(`pstack-omni-opencode: not installed (scope=${cfg.scope}, target=${cfg.targetRoot})`)
       return
     }
     console.log(
-      `pstack-slim-opencode: installed\n` +
+      `pstack-omni-opencode: installed\n` +
         `  scope        ${cfg.scope}\n` +
         `  target       ${cfg.targetRoot}\n` +
         `  ref          ${m.ref}\n` +
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
   if (command === "uninstall") {
     const res = await uninstall(cfg)
     console.log(
-      `pstack-slim-opencode: removed ${res.removedFiles} owned files, pruned ${res.pruned.length} dirs, ` +
+      `pstack-omni-opencode: removed ${res.removedFiles} owned files, pruned ${res.pruned.length} dirs, ` +
         `state removed=${res.stateRemoved}`,
     )
     return
@@ -91,16 +91,16 @@ async function main(): Promise<void> {
   const result = await sync(cfg)
   const setup = renderSetup(cfg)
   console.log(
-    `pstack-slim-opencode: ${result.status}\n` +
+    `pstack-omni-opencode: ${result.status}\n` +
       `  scope     ${result.scope}\n` +
       `  ref       ${result.ref} (${result.refType})\n` +
       `  commit    ${result.from?.slice(0, 8) ?? "(none)"} -> ${result.to.slice(0, 8)}\n` +
       `  files     +${result.added.length} ~${result.updated.length} -${result.removed.length}\n` +
-      `  agent     pslim (subagent, model ${setup.model ?? "inherit"})`,
+      `  agent     pstack-omni (subagent, model ${setup.model ?? "inherit"})`,
   )
 }
 
 main().catch((err) => {
-  console.error(`pstack-slim-opencode: ${err instanceof Error ? err.message : String(err)}`)
+  console.error(`pstack-omni-opencode: ${err instanceof Error ? err.message : String(err)}`)
   process.exitCode = 1
 })
