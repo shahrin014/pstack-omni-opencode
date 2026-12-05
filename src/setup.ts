@@ -1,9 +1,8 @@
 // Render the OpenCode `pstack-omni` agent, mirroring what the pstack-omni
-// `/setup-pstack` skill does for OpenCode. The delegate is `agents/pstack-omni.md`
-// (older releases shipped it as `agents/pslim.md`, which is still picked up as a
-// fallback), and it is a *delegate* subagent, not a primary agent, so no
-// `default_agent` is set. The plugin runs this after every sync so a single
-// install leaves OpenCode with a working `pstack-omni` agent.
+// `/setup-pstack` skill does for OpenCode. The delegate is `agents/pstack-omni.md`,
+// and it is a *delegate* subagent, not a primary agent, so no `default_agent` is
+// set. The plugin runs this after every sync so a single install leaves OpenCode
+// with a working `pstack-omni` agent.
 //
 // Model lines come from `~/.config/pstack/models.json`, the file `/setup-pstack`
 // writes. When the role is absent or `inherit-parent`, or maps to a family this
@@ -27,7 +26,7 @@ export interface SetupOptions {
 }
 
 export interface RenderResult {
-  /** Whether a delegate agent file exists and was adapted for OpenCode. */
+  /** Whether the delegate agent file exists and was adapted for OpenCode. */
   agent: boolean
   /** The model line applied to the delegate, if any. */
   model: string | null
@@ -35,8 +34,7 @@ export interface RenderResult {
   defaultAgent: "left" | "removed"
 }
 
-/** Delegate filenames in preference order: current first, pre-rename fallback last. */
-const DELEGATE_FILES = ["pstack-omni.md", "pslim.md"] as const
+const DELEGATE_FILE = "pstack-omni.md"
 
 export function defaultModelsPath(env: NodeJS.ProcessEnv = process.env): string {
   const home = env.HOME ?? homedir()
@@ -72,15 +70,6 @@ export function resolveModelFor(role: string, roleModels: RoleModels | null): st
   const provider = FAMILY_TO_PROVIDER[single.model]
   if (!provider) return null
   return single.level ? `${provider}#${single.level}` : provider
-}
-
-/** Find the installed delegate, preferring the current name over the legacy one. */
-export function findDelegateFile(agentsDir: string): string | null {
-  for (const name of DELEGATE_FILES) {
-    const p = join(agentsDir, name)
-    if (existsSync(p)) return p
-  }
-  return null
 }
 
 /** Set, replace, or remove a frontmatter field (`value === null` removes it). */
@@ -139,10 +128,10 @@ export function adaptDelegateAgent(filePath: string, roleModels: RoleModels | nu
 
 /**
  * A delegate cannot be a default agent, so ensure the scope's opencode config no
- * longer points `default_agent` at it. Handles both the current name and the
- * pre-rename `pslim` leftover. Only that exact key is touched.
+ * longer points `default_agent` at it. Also clears the pre-rename `pslim`
+ * leftover that an older adapter version set. Only that exact key is touched.
  */
-export function removeDefaultAgentDelegate(configRoot: string): "left" | "removed" {
+export function removeDefaultAgentForDelegate(configRoot: string): "left" | "removed" {
   const candidates = ["opencode.jsonc", "opencode.json"]
   const file = candidates.find((f) => existsSync(join(configRoot, f)))
   if (!file) return "left"
@@ -164,11 +153,8 @@ export function renderSetup(cfg: SyncConfig, opts: SetupOptions = {}): RenderRes
   const agentsDir = join(cfg.targetRoot, "agents")
   mkdirSync(agentsDir, { recursive: true })
 
-  const file = findDelegateFile(agentsDir)
-  const { applied, model } = file
-    ? adaptDelegateAgent(file, roleModels)
-    : { applied: false, model: null }
-  const defaultAgent = removeDefaultAgentDelegate(cfg.targetRoot)
+  const { applied, model } = adaptDelegateAgent(join(agentsDir, DELEGATE_FILE), roleModels)
+  const defaultAgent = removeDefaultAgentForDelegate(cfg.targetRoot)
 
   return { agent: applied, model, defaultAgent }
 }

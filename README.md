@@ -17,21 +17,18 @@ From `shahrin014/pstack-omni`, into the OpenCode config directory for the chosen
 | `skills/`           | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `agents/`           | `<project>/.opencode/agents/` | `~/.config/opencode/agents/` |
 
-`skills/pslim-mode`, the twenty-two playbooks, and every sister skill install as OpenCode
-skills. The adapter then mirrors what the pstack-omni `/setup-pstack` skill does for
-OpenCode:
+`skills/omni-mode`, the twenty-two playbooks, `skills/omni-help`, and every sister skill
+install as OpenCode skills. The adapter then mirrors what the pstack-omni `/setup-pstack`
+skill does for OpenCode:
 
 - **`pstack-omni`** (the agent) is installed from `agents/pstack-omni.md` and adapted for
   OpenCode: `mode: subagent`, the Cursor-only `is_background` and `model:` slug are
   removed, and a `provider/model#variant` model line is applied from the
   `feature, refactoring` role in `~/.config/pstack/models.json` when one is confirmed. It is
-  a **delegate** that `pslim-mode` spawns for code and helper tasks. A session gets the
-  pstack-omni style by asking for `@pslim-mode`; a delegate cannot be the default agent, so
+  a **delegate** that `omni-mode` spawns for code and helper tasks. A session gets the
+  pstack-omni style by asking for `@omni-mode`; a delegate cannot be the default agent, so
   no `default_agent` is set (an older adapter version set one, and upgrading removes the
   leftover `"default_agent": "pslim"` or `"default_agent": "pstack-omni"`).
-
-Releases before the rename shipped the delegate as `agents/pslim.md`. The adapter still
-finds that file when it is present, so an install pinned to an old tag keeps working.
 
 Model lines are resolved from `~/.config/pstack/models.json` (the file `/setup-pstack`
 writes) for the `feature, refactoring` role. When the file is absent or the role is
@@ -41,8 +38,10 @@ never writes a model it has not confirmed.
 Project and global installs each get their own target directories and their own state, so
 the two never collide.
 
-The adapter owns only the files it wrote. It keeps a manifest (`.pstack-slim/manifest.json`)
+The adapter owns only the files it wrote. It keeps a manifest (`.pstack-omni/manifest.json`)
 listing every file it owns, so an update or uninstall can never touch a file it did not write.
+An install from before the rename is migrated in place: `.pstack-slim/` is moved to
+`.pstack-omni/` so the existing manifest and clone carry over.
 
 ## Install
 
@@ -78,8 +77,8 @@ Install both and each scope updates independently with its own state.
 ## Choosing a source ref and update behavior
 
 The adapter picks the source from the `ref` option, which defaults to the pinned
-release tag `v0.22.0`, the first release under the pstack-omni name. Set it in the plugin
-`options` block or pass `--ref` on the CLI.
+release tag `v0.23.0`, the release that completes the pstack-omni rename. Set it in the
+plugin `options` block or pass `--ref` on the CLI.
 
 - **Pinned ref (a tag or a full commit SHA).** The adapter resolves the ref once, records
   the resolved commit, and stops re-fetching it. A tag or commit cannot drift, so a pinned
@@ -106,7 +105,7 @@ From a checkout of this repository:
 
 ```sh
 node src/cli.ts sync   --scope=global                 # sync now
-node src/cli.ts update --ref=v0.22.0                  # move a pin / refresh
+node src/cli.ts update --ref=v0.23.0                  # move a pin / refresh
 node src/cli.ts status --scope=global                 # show installed ref + commit
 node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 ```
@@ -124,7 +123,7 @@ node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 - **Reinstall** is an install over the current one. Owned files are refreshed; user files
   are never overwritten or removed.
 - **Clean up / uninstall** removes exactly the files in the manifest plus the adapter's
-  `.pstack-slim/` state. Unrelated skills, user edits, and files you added beside a skill
+  `.pstack-omni/` state. Unrelated skills, user edits, and files you added beside a skill
   are left in place.
 
 ## Discovery and reload
@@ -140,7 +139,7 @@ sets `mode: subagent`, drops the Cursor-only `is_background` and `model:` slug, 
 `provider/model#variant` from `/setup-pstack`'s config, or drops the model line so the
 delegate inherits the session model. There is no separate `/setup-pstack` step to run, and no
 `default_agent` is set (a delegate cannot be the default; sessions load the pstack-omni style
-with `@pslim-mode`).
+with `@omni-mode`).
 
 `pstack-omni.md` is a synced upstream file, so it is owned by the adapter like any other
 installed skill and is removed by uninstall. That means any local edit you make to it is

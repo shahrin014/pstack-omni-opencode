@@ -12,7 +12,7 @@
 //   node src/cli.ts uninstall --scope=project --target=...
 //
 // `--target` overrides the per-scope default skills root. `--state-dir`
-// overrides where adapter state lives (default <target>/.pstack-slim).
+// overrides where adapter state lives (default <target>/.pstack-omni).
 import { resolveSyncConfig, type PluginOptions } from "./scope.ts"
 import { sync, uninstall, type SyncConfig } from "./engine.ts"
 import { renderSetup } from "./setup.ts"

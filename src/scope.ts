@@ -19,10 +19,10 @@ export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-omni"
  * adapter resolves it once and never moves skill content on its own. Set `ref`
  * to a branch name (e.g. "main") to follow the moving head instead.
  *
- * v0.22.0 is the first release under the pstack-omni name. An install pinned
- * to an older tag still works: setup falls back to the pre-rename agent file.
+ * v0.23.0 completes the pstack-omni rename: the mode and help skills are
+ * `omni-mode` and `omni-help`.
  */
-export const DEFAULT_REF = "v0.22.0"
+export const DEFAULT_REF = "v0.23.0"
 /** Subdirectories synced from pstack-omni. `skills` and `agents` are the pstack-omni content OpenCode loads. */
 export const DEFAULT_SUBDIRS = ["skills", "agents"]
 

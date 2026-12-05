@@ -7,12 +7,12 @@ import { cleanup, tmp } from "./helpers.ts"
 
 function cfg(): { targetRoot: string; stateDir: string } {
   const targetRoot = tmp()
-  return { targetRoot, stateDir: join(targetRoot, ".pstack-slim") }
+  return { targetRoot, stateDir: join(targetRoot, ".pstack-omni") }
 }
 
-function writeDelegate(targetRoot: string, content: string, name = "pstack-omni.md"): void {
+function writeDelegate(targetRoot: string, content: string): void {
   mkdirSync(join(targetRoot, "agents"), { recursive: true })
-  writeFileSync(join(targetRoot, "agents", name), content)
+  writeFileSync(join(targetRoot, "agents/pstack-omni.md"), content)
 }
 
 const OPUS = { model: "claude-opus-5-5", level: "xhigh", variant: "fast" }
@@ -71,33 +71,6 @@ test("adaptDelegateAgent removes the model line for inherit-parent, keeps body",
   }
 })
 
-test("the pre-rename agents/pslim.md is still adapted as a fallback", () => {
-  const c = cfg()
-  try {
-    writeDelegate(c.targetRoot, DELEGATE.replace("name: pstack-omni", "name: pslim"), "pslim.md")
-    const res = renderSetup(c, { roleModels: { "feature, refactoring": OPUS } })
-    assert.equal(res.agent, true)
-    assert.equal(res.model, "anthropic/claude-opus-5-5#xhigh")
-    assert.match(readFileSync(join(c.targetRoot, "agents/pslim.md"), "utf8"), /mode: subagent/)
-  } finally {
-    cleanup(c.targetRoot)
-  }
-})
-
-test("the current delegate wins when both filenames exist", () => {
-  const c = cfg()
-  try {
-    writeDelegate(c.targetRoot, DELEGATE, "pslim.md")
-    writeDelegate(c.targetRoot, DELEGATE)
-    const res = renderSetup(c, { roleModels: {} })
-    assert.equal(res.agent, true)
-    // Only the current file is adapted; the legacy one is left untouched.
-    assert.match(readFileSync(join(c.targetRoot, "agents/pslim.md"), "utf8"), /is_background: true/)
-  } finally {
-    cleanup(c.targetRoot)
-  }
-})
-
 test("no default_agent is introduced when the config already has one for another agent", () => {
   const c = cfg()
   try {
@@ -134,7 +107,6 @@ test("renderSetup is a no-op for the agent when no delegate file exists (sync ow
     assert.equal(res.agent, false)
     assert.equal(res.model, null)
     assert.ok(!existsSync(join(c.targetRoot, "agents/pstack-omni.md")))
-    assert.ok(!existsSync(join(c.targetRoot, "agents/pslim.md")))
   } finally {
     cleanup(c.targetRoot)
   }

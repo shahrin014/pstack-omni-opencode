@@ -20,8 +20,8 @@ else is a thin shell around it:
 - `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
   dir to populate for project vs global scope).
 - `src/setup.ts` - mirrors what `/setup-pstack` does on OpenCode: adapts the synced
-  `agents/pstack-omni.md` delegate (mode: subagent, resolved model), falls back to the
-  pre-rename `agents/pslim.md`, and cleans up any leftover `default_agent`.
+  `agents/pstack-omni.md` delegate (mode: subagent, resolved model) and cleans up any
+  leftover `default_agent`.
 - `src/index.ts` - the OpenCode plugin entrypoint, a thin un-verified runtime wrapper.
 - `src/cli.ts` - a manual `sync` / `update` / `status` / `uninstall` driver.
 
@@ -43,9 +43,10 @@ tests in `test/engine.test.ts` pin down:
 Two invariants matter most: **only files in the manifest are touched**, and **a manifest is
 only written after a successful apply**, so an interrupted update converges on the next run.
 
-The state directory is still `.pstack-slim` for compatibility with existing installs.
-Renaming it needs a migration (read the old manifest, move state) so an upgrade does not
-orphan the files the adapter already owns.
+The state directory is `.pstack-omni`. An install from before the rename is migrated in
+place: when `.pstack-omni` is absent and the legacy `.pstack-slim` exists,
+`defaultStateDir` moves it, so the manifest and clone carry over and the next sync
+upgrades the same files instead of orphaning them.
 
 ## Conventions
 

@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
 } from "node:fs"
@@ -21,7 +22,7 @@ export interface SyncConfig {
    * `skills/` and `agents/` are laid out under it.
    */
   targetRoot: string
-  /** Adapter-owned state directory, normally <targetRoot>/.pstack-slim. */
+  /** Adapter-owned state directory, normally <targetRoot>/.pstack-omni. */
   stateDir: string
   /** Source subdirectories to sync, each laid out under the target root. */
   syncSubdirs: string[]
@@ -46,10 +47,26 @@ export interface UninstallResult {
   stateRemoved: boolean
 }
 
-const SKILL_STATE_DIR = ".pstack-slim"
+const SKILL_STATE_DIR = ".pstack-omni"
+const LEGACY_STATE_DIR = ".pstack-slim"
 
+/**
+ * The default state directory for a scope. An install from before the rename
+ * keeps its manifest and clone: when `.pstack-omni` is absent and the legacy
+ * `.pstack-slim` exists, move it so the next sync upgrades the same files
+ * instead of orphaning them.
+ */
 export function defaultStateDir(targetRoot: string): string {
-  return join(targetRoot, SKILL_STATE_DIR)
+  const next = join(targetRoot, SKILL_STATE_DIR)
+  const legacy = join(targetRoot, LEGACY_STATE_DIR)
+  if (!existsSync(next) && existsSync(legacy)) {
+    try {
+      renameSync(legacy, next)
+    } catch {
+      /* leave the legacy dir; the next sync installs fresh */
+    }
+  }
+  return next
 }
 
 /** Recursively list file paths relative to root, depth-limited like OpenCode discovery. */
