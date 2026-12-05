@@ -1,6 +1,6 @@
 {
   "name": "pstack-omni-opencode",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "OpenCode Git plugin that installs and updates the shahrin014/pstack-omni skills directly from Git. No npm package is required or published.",
   "type": "module",
   "license": "MIT",
