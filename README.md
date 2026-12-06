@@ -108,6 +108,30 @@ release tag `v0.24.0`, which renames the mode and help skills to `pstack-mode` a
 
 Pinning matters when pstack-omni's head changes often and you want a stable installation.
 
+## Routing
+
+By default the plugin adds one short instruction to root-session context. It tells the main
+chat to invoke `pstack-mode` when work spans more than one file, changes a signature or its
+callers, needs a design or architecture choice, has an unknown cause, concerns performance,
+or is otherwise substantial. Small contained edits, one-line changes, and straightforward
+questions proceed directly, and explicit user instructions or direct skill requests win.
+
+Routing is added only when the registry exposes the installed `pstack-mode` skill. It is
+skipped for child and subagent sessions, so a delegate never routes itself, and it never
+changes the `pstack-omni` delegate or sets a `default_agent`. Turn it off in the plugin
+`options` without affecting skill sync or the subagent:
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "github:shahrin014/pstack-omni-opencode#main",
+      "options": { "routing": false }
+    }
+  ]
+}
+```
+
 ## When updates happen
 
 - **Startup.** Loading the plugin runs one sync in the server's `setup`.

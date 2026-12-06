@@ -11,6 +11,8 @@ export interface PluginOptions {
   sourceUrl?: string
   ref?: string
   syncSubdirs?: string[]
+  /** Add pstack routing context to root sessions. Defaults on; set false to opt out. */
+  routing?: boolean
 }
 
 export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-omni"

@@ -19,6 +19,9 @@ else is a thin shell around it:
 - `src/manifest.ts` - the ownership manifest types and I/O.
 - `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
   dir to populate for project vs global scope).
+- `src/routing.ts` - the routing policy: whether routing is enabled, whether a session is a
+  root, whether the registry exposes the installed `pstack-mode`, the task criteria, and the
+  context instruction. No OpenCode runtime calls.
 - `src/setup.ts` - mirrors what `/setup-pstack` does on OpenCode: adapts the synced
   `agents/pstack-omni.md` delegate (mode: subagent, resolved model), cleans up any
   leftover `default_agent`, and reports whether the scope enables OpenCode's experimental
@@ -60,6 +63,11 @@ upgrades the same files instead of orphaning them.
   OpenCode tool, name it and its fallback in the README and report its state from setup.
   `todowrite` is the first: `todoToolState` reads the scope's `opencode.json(c)` for
   `experimental.todo`, and the plugin logs the fallback when it is off.
+- Routing is additive and guarded. `src/routing.ts` owns the policy; `src/index.ts` only
+  registers the runtime hook and must never let a routing failure affect sync or setup.
+  Routing defaults on, requires the registry to expose the installed `pstack-mode`, and is
+  skipped for child sessions. The `pstack-omni` delegate and `default_agent` contract do not
+  change.
 - Every behavior claim in this file and the README should be backed by a test in
   `test/engine.test.ts` or `test/setup.test.ts` (build the fixture source repo with
   `test/helpers.ts`).
