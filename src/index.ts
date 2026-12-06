@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin"
 import { resolveSyncConfig, type PluginOptions } from "./scope.ts"
 import { sync } from "./engine.ts"
-import { renderSetup } from "./setup.ts"
+import { renderSetup, todoToolNotice } from "./setup.ts"
 
 export default Plugin.define({
   id: "pstack-omni-opencode",
@@ -41,6 +41,10 @@ export default Plugin.define({
       log.info?.(
         `[pstack-omni-opencode] pstack-omni agent ready (mode subagent, model ${setup.model ?? "inherit"})`,
       )
+      // The skills' task-list step needs OpenCode's experimental todo tool. It
+      // degrades to a prose list when off, so report the state and the fix.
+      const todoNotice = todoToolNotice(setup.todoTool)
+      if (todoNotice) log.info?.(`[pstack-omni-opencode] todo tool off: ${todoNotice}`)
     } catch (err) {
       log.warn?.(`[pstack-omni-opencode] sync failed: ${err instanceof Error ? err.message : String(err)}`)
     }

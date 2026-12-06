@@ -43,6 +43,24 @@ listing every file it owns, so an update or uninstall can never touch a file it 
 An install from before the rename is migrated in place: `.pstack-slim/` is moved to
 `.pstack-omni/` so the existing manifest and clone carry over.
 
+## Tool dependencies
+
+The installed skills keep a task list in their mode and playbook steps. On OpenCode the
+tool that backs it is `todowrite`, which OpenCode 1.4.3 exposes only when the scope's
+`opencode.json(c)` enables it:
+
+```jsonc
+{
+  "experimental": { "todo": true }
+}
+```
+
+The adapter does not turn this on for you. After each sync it reports the state. When the
+key is off or absent, the skills keep the list in the reply and update it at each phase, so
+nothing breaks but the session has no tracked todo list. When the key is on, those steps map
+to `todowrite`. The mapping is still open upstream in
+[shahrin014/pstack-omni#9](https://github.com/shahrin014/pstack-omni/issues/9).
+
 ## Install
 
 Both installs use OpenCode's Git plugin support; pick one or both.

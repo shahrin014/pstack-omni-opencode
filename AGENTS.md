@@ -20,8 +20,9 @@ else is a thin shell around it:
 - `src/scope.ts` - maps an install location and options to a `SyncConfig` (which config
   dir to populate for project vs global scope).
 - `src/setup.ts` - mirrors what `/setup-pstack` does on OpenCode: adapts the synced
-  `agents/pstack-omni.md` delegate (mode: subagent, resolved model) and cleans up any
-  leftover `default_agent`.
+  `agents/pstack-omni.md` delegate (mode: subagent, resolved model), cleans up any
+  leftover `default_agent`, and reports whether the scope enables OpenCode's experimental
+  todo tool (`todowrite`), the adapter's first declared tool dependency.
 - `src/index.ts` - the OpenCode plugin entrypoint, a thin un-verified runtime wrapper.
 - `src/cli.ts` - a manual `sync` / `update` / `status` / `uninstall` driver.
 
@@ -55,6 +56,10 @@ upgrades the same files instead of orphaning them.
   `src/manifest.ts`. Only `src/index.ts` may import `@opencode/plugin`.
 - Keep `@opencode/plugin` usage guarded and unverified; the runtime cannot be tested in
   this repo's test harness.
+- Tool dependencies are declared, not assumed. When a synced skill needs an optional
+  OpenCode tool, name it and its fallback in the README and report its state from setup.
+  `todowrite` is the first: `todoToolState` reads the scope's `opencode.json(c)` for
+  `experimental.todo`, and the plugin logs the fallback when it is off.
 - Every behavior claim in this file and the README should be backed by a test in
   `test/engine.test.ts` or `test/setup.test.ts` (build the fixture source repo with
   `test/helpers.ts`).

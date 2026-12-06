@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { adaptDelegateAgent, renderSetup, resolveModelFor } from "../src/setup.ts"
+import { adaptDelegateAgent, renderSetup, resolveModelFor, todoToolNotice, todoToolState } from "../src/setup.ts"
 import { cleanup, tmp } from "./helpers.ts"
 
 function cfg(): { targetRoot: string; stateDir: string } {
@@ -120,6 +120,59 @@ test("adaptDelegateAgent returns applied=false for a file without frontmatter", 
     const res = adaptDelegateAgent(p, null)
     assert.equal(res.applied, false)
     assert.equal(res.model, null)
+  } finally {
+    cleanup(c.targetRoot)
+  }
+})
+
+test("todoToolState is off with no config, a false flag, or an unreadable file", () => {
+  const c = cfg()
+  try {
+    assert.equal(todoToolState(c.targetRoot), "off")
+    writeFileSync(join(c.targetRoot, "opencode.json"), '{\n  "experimental": { "todo": false }\n}\n')
+    assert.equal(todoToolState(c.targetRoot), "off")
+    writeFileSync(join(c.targetRoot, "opencode.json"), "{ not json")
+    assert.equal(todoToolState(c.targetRoot), "off")
+  } finally {
+    cleanup(c.targetRoot)
+  }
+})
+
+test("todoToolState reads experimental.todo from JSON and JSONC", () => {
+  const c = cfg()
+  try {
+    writeFileSync(join(c.targetRoot, "opencode.json"), '{\n  "experimental": { "todo": true }\n}\n')
+    assert.equal(todoToolState(c.targetRoot), "on")
+  } finally {
+    cleanup(c.targetRoot)
+  }
+
+  const d = cfg()
+  try {
+    writeFileSync(
+      join(d.targetRoot, "opencode.jsonc"),
+      '{\n  // give skills a task list\n  "experimental": {\n    "todo": true,\n  },\n}\n',
+    )
+    assert.equal(todoToolState(d.targetRoot), "on")
+  } finally {
+    cleanup(d.targetRoot)
+  }
+})
+
+test("renderSetup reports the todo tool and the notice names the config fix", () => {
+  const c = cfg()
+  try {
+    writeDelegate(c.targetRoot, DELEGATE)
+    assert.equal(renderSetup(c, { roleModels: {} }).todoTool, "off")
+    const notice = todoToolNotice("off")
+    assert.match(notice ?? "", /experimental/)
+    assert.match(notice ?? "", /"todo": true/)
+    assert.match(notice ?? "", /todowrite/)
+    assert.match(notice ?? "", /reply/)
+
+    writeFileSync(join(c.targetRoot, "opencode.json"), '{\n  "experimental": { "todo": true }\n}\n')
+    assert.equal(renderSetup(c, { roleModels: {} }).todoTool, "on")
+    assert.equal(todoToolNotice("on"), null)
   } finally {
     cleanup(c.targetRoot)
   }
