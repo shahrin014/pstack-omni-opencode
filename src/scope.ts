@@ -23,7 +23,7 @@ export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-omni"
  *
  * v0.24.0 renames the mode and help skills to `pstack-mode` and `pstack-help`.
  */
-export const DEFAULT_REF = "v0.24.0"
+export const DEFAULT_REF = "v0.24.3"
 /** Subdirectories synced from pstack-omni. `skills` and `agents` are the pstack-omni content OpenCode loads. */
 export const DEFAULT_SUBDIRS = ["skills", "agents"]
 
