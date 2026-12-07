@@ -39,9 +39,15 @@ tests in `test/engine.test.ts` pin down:
    validate it contains at least one `SKILL.md`.
 3. Diff the staged file set against the manifest, apply only owned files, and write the
    manifest last.
-4. Never write to or delete a file that is not in the manifest. A user file is preserved
+4. Refuse to write into a target skill or agent path that exists but is not in the
+   manifest. Both this project and pstack-claude register `pstack-` ids, so an unowned
+   path means a second install: sync stops with `SyncConflictError` listing the paths
+   instead of overwriting it or coexisting with it. The one exception is an interrupted
+   first install, where every existing file is byte-identical to the staged source, so
+   the next run adopts its own leftovers.
+5. Never write to or delete a file that is not in the manifest. A user file is preserved
    through update and uninstall.
-5. A pinned ref (tag or commit) never re-fetches and never moves on its own; a branch ref
+6. A pinned ref (tag or commit) never re-fetches and never moves on its own; a branch ref
    moves.
 
 Two invariants matter most: **only files in the manifest are touched**, and **a manifest is

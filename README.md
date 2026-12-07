@@ -61,6 +61,20 @@ nothing breaks but the session has no tracked todo list. When the key is on, tho
 to `todowrite`. The mapping is still open upstream in
 [shahrin014/pstack-omni#9](https://github.com/shahrin014/pstack-omni/issues/9).
 
+## Do not install pstack-claude beside it
+
+pstack-omni and pstack-claude both register `pstack-` ids: this project installs the
+`pstack-mode` and `pstack-help` skills and the `pstack-omni` agent, and pstack-claude's
+OpenCode plugin registers its own skills and agents under the same prefix. Two installs in
+one environment therefore read like one plugin and can target the same skill or agent
+paths. Use only one of the two projects per scope.
+
+Before writing, this adapter checks every skill directory and agent file it would install.
+If one already exists and this adapter's manifest does not own it, the sync stops with a
+conflict listing those paths and writes nothing. Removing the other install, or pointing
+this adapter at a different `--scope` or `--target`, resolves it. Owned paths still update
+normally, and unrelated skills in the same config directory are left alone.
+
 ## Install
 
 Both installs use OpenCode's Git plugin support; pick one or both.
@@ -158,8 +172,9 @@ node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 ## Update, reinstall, clean up
 
 - **Update** is a normal sync when the ref resolves to a different commit. It stages the
-  incoming tree first, validates it (the tree must contain at least one `SKILL.md`), then
-  applies, and writes the manifest last. It is idempotent: a repeated run with no new
+  incoming tree first, validates it (the tree must contain at least one `SKILL.md`), checks
+  that no target skill or agent path belongs to another install, then applies, and writes
+  the manifest last. It is idempotent: a repeated run with no new
   commit is a no-op, and a run resumed after an interrupted update converges to the same
   end state.
 - **Reinstall** is an install over the current one. Owned files are refreshed; user files

@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -45,6 +46,26 @@ export interface UninstallResult {
   removedFiles: number
   pruned: string[]
   stateRemoved: boolean
+}
+
+/**
+ * A sync was refused because a target skill or agent already exists and this
+ * adapter does not own it. Another installer (such as pstack-claude) can
+ * register the same `pstack-` ids in the same config directory; overwriting it
+ * or coexisting silently would leave two installs fighting over one path.
+ */
+export class SyncConflictError extends Error {
+  /** The target paths (a skill directory or an agent file) that are not owned. */
+  readonly conflicts: string[]
+
+  constructor(conflicts: string[]) {
+    super(
+      `refusing to sync, target path${conflicts.length === 1 ? "" : "s"} already present but not owned by pstack-omni-opencode: ` +
+        `${conflicts.join(", ")}. Another install may register the same ids; remove it or point this adapter at a different target.`,
+    )
+    this.name = "SyncConflictError"
+    this.conflicts = conflicts
+  }
 }
 
 const SKILL_STATE_DIR = ".pstack-omni"
@@ -162,6 +183,85 @@ function stageCommit(
 
 function topDirs(files: string[]): string[] {
   return [...new Set(files.map((f) => f.split("/")[0]))].sort()
+}
+
+/**
+ * The install unit a file belongs to: a skill is the whole `<sub>/<name>`
+ * directory (`skills/pstack-mode`), while a flat file such as
+ * `agents/pstack-omni.md` is its own unit.
+ */
+function unitOf(rel: string, syncSubdirs: string[]): string {
+  const [sub, ...rest] = rel.split("/")
+  if (syncSubdirs.includes(sub) && rest.length > 1) return `${sub}/${rest[0]}`
+  return rel
+}
+
+/** Whether the manifest already owns this path or anything beneath it. */
+function ownsPath(owned: Set<string>, unit: string): boolean {
+  if (owned.has(unit)) return true
+  const prefix = `${unit}/`
+  for (const file of owned) if (file.startsWith(prefix)) return true
+  return false
+}
+
+function sameFileContent(a: string, b: string): boolean {
+  try {
+    if (statSync(a).size !== statSync(b).size) return false
+    return readFileSync(a).equals(readFileSync(b))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Paths this sync would write that already exist but are not in the manifest.
+ *
+ * Owned paths are skipped so normal updates and user files inside an owned
+ * skill directory keep working. An unowned path is allowed only when every
+ * file already present is byte-identical to the staged source: that is the
+ * leftover of an interrupted first install, which the next run should adopt
+ * rather than reject. Anything else is another install's content.
+ */
+function findConflicts(
+  cfg: SyncConfig,
+  prev: Manifest | null,
+  staged: { desired: string[]; sourceMap: Map<string, string> },
+): string[] {
+  const owned = new Set(prev?.files ?? [])
+  const units = new Map<string, string[]>()
+  for (const rel of staged.desired) {
+    const unit = unitOf(rel, cfg.syncSubdirs)
+    const rels = units.get(unit) ?? []
+    rels.push(rel)
+    units.set(unit, rels)
+  }
+
+  const conflicts: string[] = []
+  for (const [unit, rels] of units) {
+    const full = join(cfg.targetRoot, unit)
+    if (!existsSync(full) || ownsPath(owned, unit)) continue
+
+    let isDir = false
+    try {
+      isDir = statSync(full).isDirectory()
+    } catch {
+      continue
+    }
+
+    if (!isDir) {
+      const source = staged.sourceMap.get(rels[0])
+      if (!source || !sameFileContent(full, source)) conflicts.push(unit)
+      continue
+    }
+
+    const leftover = listFiles(full).every((sub) => {
+      const rel = `${unit}/${sub}`
+      const source = staged.sourceMap.get(rel)
+      return source !== undefined && sameFileContent(join(full, sub), source)
+    })
+    if (!leftover) conflicts.push(unit)
+  }
+  return conflicts.sort()
 }
 
 function applyChanges(cfg: SyncConfig, prev: Manifest | null, staged: { desired: string[]; sourceMap: Map<string, string> }): SyncResult {
@@ -293,6 +393,13 @@ async function doSync(cfg: SyncConfig): Promise<SyncResult> {
   }
 
   const staged = stageCommit(cfg, src, commit)
+
+  // Refuse before writing anything when a target skill or agent is present but
+  // not ours. This is the pstack-claude collision guard: both projects register
+  // `pstack-` ids, so an unowned path means a second install, not an upgrade.
+  const conflicts = findConflicts(cfg, prev, staged)
+  if (conflicts.length > 0) throw new SyncConflictError(conflicts)
+
   const result = applyChanges(cfg, prev, staged)
   result.refType = resolved.refType
   result.to = commit

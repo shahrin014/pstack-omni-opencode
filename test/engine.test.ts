@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { defaultStateDir, sync, uninstall, type SyncConfig } from "../src/engine.ts"
+import { defaultStateDir, sync, uninstall, SyncConflictError, type SyncConfig } from "../src/engine.ts"
 import { SourceRepo, cleanup, tmp, writeTree, git } from "./helpers.ts"
 import { DEFAULT_REF } from "../src/scope.ts"
 
@@ -312,6 +312,116 @@ test("user-authored files survive updates and uninstall", async () => {
     assert.ok(existsSync(join(target, "skills/alpha/user-file.txt")))
     // Adapter state is gone.
     assert.ok(!existsSync(join(target, ".pstack-omni")))
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
+
+// ---------------------------------------------------------------- install collisions
+
+// Both pstack-omni and pstack-claude register `pstack-` ids. A target skill or
+// agent that exists but is not in this adapter's manifest belongs to another
+// install, so sync must stop before writing rather than overwrite or coexist.
+test("an unowned skill path is a conflict and nothing is written", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    writeTree(target, { "skills/alpha/SKILL.md": "---\nname: alpha\n---\n\n# Someone else's alpha\n" })
+    await assert.rejects(
+      () => sync(c),
+      (err: unknown) => {
+        assert.ok(err instanceof SyncConflictError)
+        assert.deepEqual(err.conflicts, ["skills/alpha"])
+        return true
+      },
+    )
+    // The foreign file is untouched, no sibling skill was written, no manifest.
+    assert.ok(readFileSync(join(target, "skills/alpha/SKILL.md"), "utf8").includes("Someone else's alpha"))
+    assert.ok(!existsSync(join(target, "skills/beta")))
+    assert.ok(!existsSync(join(target, ".pstack-omni/manifest.json")))
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
+
+test("an unowned agent file is a conflict", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  writeTree(src.dir, PKG_AGENTS)
+  gitCommit(src.dir, "agents v1")
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    writeTree(target, { "agents/pstack-omni.md": "another install's delegate\n" })
+    await assert.rejects(
+      () => sync(c),
+      (err: unknown) => {
+        assert.ok(err instanceof SyncConflictError)
+        assert.deepEqual(err.conflicts, ["agents/pstack-omni.md"])
+        return true
+      },
+    )
+    assert.equal(readFileSync(join(target, "agents/pstack-omni.md"), "utf8"), "another install's delegate\n")
+    assert.ok(!existsSync(join(target, ".pstack-omni/manifest.json")))
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
+
+test("an unowned skill directory with foreign files is a conflict, not silent coexistence", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    // No exact path collision, but populating skills/alpha would share the
+    // directory with another install's skill.
+    writeTree(target, { "skills/alpha/notes.md": "another install's file\n" })
+    await assert.rejects(() => sync(c), /not owned by pstack-omni-opencode/)
+    assert.equal(readFileSync(join(target, "skills/alpha/notes.md"), "utf8"), "another install's file\n")
+    assert.ok(!existsSync(join(target, "skills/alpha/SKILL.md")))
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
+
+test("owned paths keep updating normally and an unrelated sibling skill is left alone", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    writeTree(target, { "skills/mine/SKILL.md": "---\nname: mine\n---\n\n# Mine\n" })
+    await sync(c)
+    src.version(2)
+    const res = await sync(c)
+    assert.equal(res.status, "updated")
+    assert.ok(readFileSync(join(target, "skills/alpha/SKILL.md"), "utf8").includes("# Alpha v2"))
+    assert.equal(readFileSync(join(target, "skills/mine/SKILL.md"), "utf8"), "---\nname: mine\n---\n\n# Mine\n")
+  } finally {
+    cleanup(src.dir)
+    cleanup(target)
+  }
+})
+
+test("a byte-identical leftover from an interrupted first install is adopted, not rejected", async () => {
+  const src = new SourceRepo()
+  src.version(1)
+  const target = tmp()
+  const c = cfg(src.dir, { targetRoot: target, stateDir: join(target, ".pstack-omni") })
+  try {
+    // A crash after apply but before the manifest leaves our own files with no
+    // ownership record. Identical content identifies them as ours.
+    writeTree(target, src.skills(1))
+    const res = await sync(c)
+    assert.equal(res.status, "installed")
+    assert.ok(existsSync(join(target, ".pstack-omni/manifest.json")))
   } finally {
     cleanup(src.dir)
     cleanup(target)
