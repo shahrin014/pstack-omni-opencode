@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import type { SyncConfig } from "./engine.ts"
+import { loadManifest } from "./manifest.ts"
 
 export interface RoleEntry {
   model?: string
@@ -19,10 +20,21 @@ export interface RoleEntry {
   variant?: string
 }
 export type RoleModels = Record<string, RoleEntry | RoleEntry[]>
+/** Family name -> the harness's native model id, from the config's `models` map. */
+export type FamilyModels = Record<string, string>
+
+export interface PstackConfig {
+  roles: RoleModels
+  models: FamilyModels | null
+}
 
 export interface SetupOptions {
   /** Per-role model choices; tests inject these. Defaults to ~/.config/pstack/models.json. */
   roleModels?: RoleModels
+  /** Family name -> native model id; tests inject these. Defaults to the config's `models` map. */
+  familyModels?: FamilyModels | null
+  /** Adapter-owned files relative to the config root; tests inject these. Defaults to the manifest. */
+  ownedFiles?: string[]
 }
 
 /** Whether OpenCode's experimental todo tool is enabled for a scope. */
@@ -33,6 +45,8 @@ export interface RenderResult {
   agent: boolean
   /** The model line applied to the delegate, if any. */
   model: string | null
+  /** Owned agent files adapted to OpenCode in this run, relative to the config root. */
+  agents: string[]
   /** Whether this scope's opencode config still points default_agent at the delegate. */
   defaultAgent: "left" | "removed"
   /** Whether the scope's opencode config enables the `todowrite` tool. */
@@ -47,33 +61,54 @@ export function defaultModelsPath(env: NodeJS.ProcessEnv = process.env): string 
   return join(home, ".config", "pstack", "models.json")
 }
 
-export function loadRoleModels(env: NodeJS.ProcessEnv = process.env, path = defaultModelsPath(env)): RoleModels | null {
+/** Read `~/.config/pstack/models.json` for its roles and native family ids. */
+export function loadPstackConfig(env: NodeJS.ProcessEnv = process.env, path = defaultModelsPath(env)): PstackConfig | null {
   try {
     if (!existsSync(path)) return null
     const cfg = JSON.parse(readFileSync(path, "utf8"))
-    if (cfg && typeof cfg.roles === "object") return cfg.roles as RoleModels
+    if (cfg && typeof cfg.roles === "object") {
+      const models =
+        cfg.models && typeof cfg.models === "object" && !Array.isArray(cfg.models)
+          ? (cfg.models as FamilyModels)
+          : null
+      return { roles: cfg.roles as RoleModels, models }
+    }
   } catch {
     /* unreadable config just means no model resolution */
   }
   return null
 }
 
-// Family name -> provider/model, the families setup recognizes. Keep this in
-// sync with the pstack-omni defaults; unknown families resolve to no model.
+export function loadRoleModels(env: NodeJS.ProcessEnv = process.env, path = defaultModelsPath(env)): RoleModels | null {
+  return loadPstackConfig(env, path)?.roles ?? null
+}
+
+// Fallback family name -> provider/model for a config written before the
+// `models` map existed (v0.25). The config's own map wins because provider ids
+// vary; unknown families resolve to no model.
 const FAMILY_TO_PROVIDER: Record<string, string> = {
   "claude-opus-5-5": "anthropic/claude-opus-5-5",
   "claude-fable-5-2": "anthropic/claude-fable-5-2",
   "gemini-4-neon": "google/gemini-4-neon",
 }
 
-/** Resolve a single role to `provider/model#level`, or null for inherit/no model. */
-export function resolveModelFor(role: string, roleModels: RoleModels | null): string | null {
+/**
+ * Resolve a single role to `provider/model#level`, or null for inherit/no model.
+ * The config's `models` map wins over the built-in fallback, so a detected
+ * provider id is used as-is instead of guessing one.
+ */
+export function resolveModelFor(
+  role: string,
+  roleModels: RoleModels | null,
+  familyModels: FamilyModels | null = null,
+): string | null {
   if (!roleModels) return null
   const entry = roleModels[role]
   if (!entry) return null
   const single = Array.isArray(entry) ? entry[0] : entry
   if (!single || !single.model || single.model === "inherit-parent") return null
-  const provider = FAMILY_TO_PROVIDER[single.model]
+  const mapped = familyModels?.[single.model]
+  const provider = typeof mapped === "string" && mapped.length > 0 ? mapped : FAMILY_TO_PROVIDER[single.model]
   if (!provider) return null
   return single.level ? `${provider}#${single.level}` : provider
 }
@@ -114,22 +149,37 @@ function setFrontmatterLine(text: string, field: string, value: string | null): 
 }
 
 /**
- * Adapt the synced delegate for OpenCode. The upstream file ships Cursor-only
- * fields (`is_background`, a Cursor `model:` slug) and no `mode`, so set
- * `mode: subagent`, drop `is_background`, and replace the model line from the
- * `feature, refactoring` role (or remove it when that role is `inherit-parent`).
- * Leave the body alone, matching setup.
+ * Adapt one synced agent for OpenCode. Every pstack agent is a delegate, so set
+ * `mode: subagent` (without it OpenCode registers a markdown agent as primary)
+ * and drop Cursor's `is_background`. Pass a model to set or replace the line,
+ * null to remove it for `inherit-parent`, or nothing to leave it alone. The
+ * body is never touched, matching setup.
  */
-export function adaptDelegateAgent(filePath: string, roleModels: RoleModels | null): { applied: boolean; model: string | null } {
+export function adaptAgentFile(
+  filePath: string,
+  model?: string | null,
+): { applied: boolean; model: string | null } {
   if (!existsSync(filePath)) return { applied: false, model: null }
   const text = readFileSync(filePath, "utf8")
   if (!/^---/.test(text)) return { applied: false, model: null }
-  const model = resolveModelFor("feature, refactoring", roleModels) ?? null
   let out = setFrontmatterLine(text, "mode", "subagent")
   out = setFrontmatterLine(out, "is_background", null)
-  out = setFrontmatterLine(out, "model", model ?? null)
+  if (model !== undefined) out = setFrontmatterLine(out, "model", model)
   writeFileSync(filePath, out)
-  return { applied: true, model }
+  return { applied: true, model: model ?? null }
+}
+
+/**
+ * Adapt the `pstack-omni` delegate and apply the `feature, refactoring` role's
+ * model line, or remove it when that role is `inherit-parent`.
+ */
+export function adaptDelegateAgent(
+  filePath: string,
+  roleModels: RoleModels | null,
+  familyModels: FamilyModels | null = null,
+): { applied: boolean; model: string | null } {
+  const model = resolveModelFor("feature, refactoring", roleModels, familyModels)
+  return adaptAgentFile(filePath, model)
 }
 
 /**
@@ -245,14 +295,39 @@ export function todoToolNotice(state: TodoToolState): string | null {
   return 'the skills keep their task list in the reply; set "experimental": { "todo": true } in opencode.json to expose todowrite'
 }
 
-/** Render the delegate agent for the scope's config dir. */
+/** Agent files this adapter owns: the delegate plus every synced `agents/*.md`. */
+function ownedAgentFiles(cfg: SyncConfig, opts: SetupOptions): string[] {
+  const owned = opts.ownedFiles ?? loadManifest(cfg.stateDir)?.files ?? []
+  const files = new Set([`agents/${DELEGATE_FILE}`])
+  for (const file of owned) {
+    if (file.startsWith("agents/") && file.endsWith(".md")) files.add(file)
+  }
+  return [...files]
+}
+
+/** Render the agents for the scope's config dir. */
 export function renderSetup(cfg: SyncConfig, opts: SetupOptions = {}): RenderResult {
-  const roleModels = opts.roleModels ?? loadRoleModels()
+  const loaded = opts.roleModels === undefined ? loadPstackConfig() : null
+  const roleModels = opts.roleModels ?? loaded?.roles ?? null
+  const familyModels = opts.familyModels ?? loaded?.models ?? null
   const agentsDir = join(cfg.targetRoot, "agents")
   mkdirSync(agentsDir, { recursive: true })
 
-  const { applied, model } = adaptDelegateAgent(join(agentsDir, DELEGATE_FILE), roleModels)
+  const delegateRel = `agents/${DELEGATE_FILE}`
+  const model = resolveModelFor("feature, refactoring", roleModels, familyModels)
+  const agents: string[] = []
+  for (const rel of ownedAgentFiles(cfg, opts)) {
+    const res = adaptAgentFile(join(cfg.targetRoot, rel), rel === delegateRel ? model : undefined)
+    if (res.applied) agents.push(rel)
+  }
   const defaultAgent = removeDefaultAgentForDelegate(cfg.targetRoot)
+  const delegateApplied = agents.includes(delegateRel)
 
-  return { agent: applied, model, defaultAgent, todoTool: todoToolState(cfg.targetRoot) }
+  return {
+    agent: delegateApplied,
+    model: delegateApplied ? model : null,
+    agents,
+    defaultAgent,
+    todoTool: todoToolState(cfg.targetRoot),
+  }
 }

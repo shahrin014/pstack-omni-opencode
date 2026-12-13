@@ -21,11 +21,14 @@ export const DEFAULT_SOURCE_URL = "https://github.com/shahrin014/pstack-omni"
  * adapter resolves it once and never moves skill content on its own. Set `ref`
  * to a branch name (e.g. "main") to follow the moving head instead.
  *
- * v0.24.5 is the latest release: downstream, the agent ships harness-neutral
- * (`mode: subagent`, no model), so the adapter only applies the configured
- * model line, and a second `pstack-` install is treated as a collision.
+ * v0.28.0 is the latest release: the agent ships harness-neutral
+ * (`mode: subagent`, no model), `models.json` records a native id per model
+ * family, and `agents/` carries named review subagents. The adapter applies the
+ * configured model line, resolves families through the config's `models` map,
+ * marks every owned agent as a subagent, and treats a second `pstack-` install
+ * as a collision.
  */
-export const DEFAULT_REF = "v0.24.5"
+export const DEFAULT_REF = "v0.28.0"
 /** Subdirectories synced from pstack-omni. `skills` and `agents` are the pstack-omni content OpenCode loads. */
 export const DEFAULT_SUBDIRS = ["skills", "agents"]
 

@@ -18,11 +18,13 @@ From `shahrin014/pstack-omni`, into the OpenCode config directory for the chosen
 | `agents/`           | `<project>/.opencode/agents/` | `~/.config/opencode/agents/` |
 
 `skills/pstack-mode`, the twenty-two playbooks, `skills/pstack-help`, and every sister skill
-install as OpenCode skills. The adapter then mirrors what the pstack-omni `/setup-pstack`
-skill does for OpenCode:
+install as OpenCode skills. Every synced `agents/*.md` file installs as an OpenCode
+**subagent**: the adapter sets `mode: subagent` on each owned agent file, because OpenCode
+otherwise registers a markdown agent as primary and refuses to spawn it. The adapter then
+mirrors what the pstack-omni `/setup-pstack` skill does for OpenCode:
 
-- **`pstack-omni`** (the agent) is installed from `agents/pstack-omni.md`. Upstream ships it
-  harness-neutral since v0.24.5 (`mode: subagent`, no model), and the adapter applies a
+- **`pstack-omni`** (the delegate) is installed from `agents/pstack-omni.md`. Upstream ships
+  it harness-neutral since v0.24.5 (`mode: subagent`, no model), so the adapter only applies a
   `provider/model#variant` model line from the `feature, refactoring` role in
   `~/.config/pstack/models.json` when one is confirmed. If you pin an older ref, the adapter
   also strips its Cursor-only `is_background` and `model:` slug. It is a **delegate** that
@@ -30,11 +32,17 @@ skill does for OpenCode:
   asking for `@pstack-mode`; a delegate cannot be the default agent, so no `default_agent`
   is set (an older adapter version set one, and upgrading removes the leftover
   `"default_agent": "pslim"` or `"default_agent": "pstack-omni"`).
+- **The named review agents** (`thermo-nuclear-review-subagent`,
+  `thermo-nuclear-code-quality-review-subagent`, and `comment-sicko`) ship with the same
+  body and no model, so the adapter only adds `mode: subagent`; they inherit the session
+  model when spawned.
 
 Model lines are resolved from `~/.config/pstack/models.json` (the file `/setup-pstack`
-writes) for the `feature, refactoring` role. When the file is absent or the role is
-`inherit-parent`, the agent gets no model line and inherits the session model; the adapter
-never writes a model it has not confirmed.
+writes) for the `feature, refactoring` role. Since upstream v0.25 the config records a
+`models` map from family name to the harness's native id; the adapter uses that id when
+present and falls back to its built-in family ids for a config written before the map
+existed. When the file is absent or the role is `inherit-parent`, the agent gets no model
+line and inherits the session model; the adapter never writes a model it has not confirmed.
 
 Project and global installs each get their own target directories and their own state, so
 the two never collide.
@@ -110,7 +118,7 @@ Install both and each scope updates independently with its own state.
 ## Choosing a source ref and update behavior
 
 The adapter picks the source from the `ref` option, which defaults to the pinned
-release tag `v0.24.5`, the latest pstack-omni release. Set it in the plugin `options`
+release tag `v0.28.0`, the latest pstack-omni release. Set it in the plugin `options`
 block or pass `--ref` on the CLI.
 
 - **Pinned ref (a tag or a full commit SHA).** The adapter resolves the ref once, records
@@ -162,7 +170,7 @@ From a checkout of this repository:
 
 ```sh
 node src/cli.ts sync   --scope=global                 # sync now
-node src/cli.ts update --ref=v0.24.5                  # move a pin / refresh
+node src/cli.ts update --ref=v0.28.0                  # move a pin / refresh
 node src/cli.ts status --scope=global                 # show installed ref + commit
 node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 ```
@@ -193,10 +201,12 @@ itself may need `opencode service restart`. `/reload` forces a full reload if a 
 
 `agents/pstack-omni.md` ships harness-neutral since upstream v0.24.5: `mode: subagent` and
 no model line. The adapter keeps that shape and applies `provider/model#variant` from
-`/setup-pstack`'s config, or leaves the model line absent so the delegate inherits the
-session model; it still drops the Cursor-only `is_background` and `model:` slug when you pin
-an older ref. There is no separate `/setup-pstack` step to run, and no `default_agent` is set
-(a delegate cannot be the default; sessions load the pstack-omni style with `@pstack-mode`).
+`/setup-pstack`'s config (resolving the family through its `models` map), or leaves the model
+line absent so the delegate inherits the session model; it still drops the Cursor-only
+`is_background` and `model:` slug when you pin an older ref. The other owned agent files get
+`mode: subagent` with their body untouched, so OpenCode can spawn them by id. There is no
+separate `/setup-pstack` step to run, and no `default_agent` is set (a delegate cannot be the
+default; sessions load the pstack-omni style with `@pstack-mode`).
 
 `pstack-omni.md` is a synced upstream file, so it is owned by the adapter like any other
 installed skill and is removed by uninstall. That means any local edit you make to it is
