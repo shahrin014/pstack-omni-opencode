@@ -164,6 +164,38 @@ changes the `pstack-omni` delegate or sets a `default_agent`. Turn it off in the
 Adapter updates themselves are handled by OpenCode: `opencode plugin update` moves the
 adapter to a newer Git ref exactly as with any Git plugin.
 
+## Updating the installed plugin
+
+Run these from the directory where you normally start OpenCode, usually your home
+directory. Do not pass `--standalone`: it starts a separate, fresh OpenCode with none of the
+running install's plugins, so `check` reports nothing. For a project-local install, run from
+that project instead.
+
+```sh
+cd ~
+opencode plugin list      # confirm the plugin is installed
+opencode plugin check     # "update available" or "current"
+opencode plugin update    # install the newer Git ref
+opencode plugin check     # "current" means it is done
+```
+
+`plugin check` prints the resolved commit, for example:
+
+```
+Server
+  pstack-omni-opencode 03df4a7 (current)
+```
+
+The update moves the adapter to the head of the configured ref (`#main`). The plugin's next
+`setup` run syncs the skills and agents to its pinned pstack-omni ref, so one update covers
+both. If an OpenCode session was already open, run `/reload` or reopen it. An update only
+appears after the adapter's release tag exists; pushing a `feat:` commit is not enough by
+itself, because the release workflow first bumps and tags the version.
+
+If `plugin list` still says no plugins, confirm the entry is in the config you expect
+(global `~/.config/opencode/opencode.json(c)`, or the project's own config) and that you are
+running the command from that scope's directory.
+
 ## Manual CLI
 
 From a checkout of this repository:
