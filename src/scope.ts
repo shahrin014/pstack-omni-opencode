@@ -32,8 +32,13 @@ export const DEFAULT_REF = "v0.28.0"
 /** Subdirectories synced from pstack-omni. `skills` and `agents` are the pstack-omni content OpenCode loads. */
 export const DEFAULT_SUBDIRS = ["skills", "agents"]
 
-/** The OpenCode global config directory, honoring XDG_CONFIG_HOME. */
+/**
+ * The active OpenCode global config directory. Precedence: OPENCODE_CONFIG_DIR,
+ * then XDG_CONFIG_HOME/opencode, then HOME/.config/opencode.
+ */
 export function globalConfigDir(env: NodeJS.ProcessEnv = process.env): string {
+  const explicit = env.OPENCODE_CONFIG_DIR?.trim()
+  if (explicit) return resolve(explicit)
   const home = env.HOME ?? homedir()
   return env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, "opencode") : join(home, ".config", "opencode")
 }

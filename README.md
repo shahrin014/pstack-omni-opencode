@@ -95,7 +95,9 @@ opencode plugin add github:shahrin014/pstack-omni-opencode#main
 ```
 
 `opencode plugin add` clones the adapter from Git and loads it for every project. On
-startup it syncs `skills/` and `agents/` into `~/.config/opencode/`.
+startup it syncs `skills/` and `agents/` into the active global OpenCode config directory.
+The target is resolved in this order: an explicit plugin `target` option or CLI `--target`,
+then `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`.
 
 ### Project-local
 
@@ -193,8 +195,8 @@ appears after the adapter's release tag exists; pushing a `feat:` commit is not 
 itself, because the release workflow first bumps and tags the version.
 
 If `plugin list` still says no plugins, confirm the entry is in the config you expect
-(global `~/.config/opencode/opencode.json(c)`, or the project's own config) and that you are
-running the command from that scope's directory.
+(global `~/.config/opencode/opencode.json(c)`, `$OPENCODE_CONFIG_DIR/opencode.json(c)`, or
+the project's own config) and that you are running the command from that scope's directory.
 
 ## Manual CLI
 
@@ -208,7 +210,8 @@ node src/cli.ts uninstall --scope=project --target=/path/to/project/.opencode
 ```
 
 `--scope` chooses the default target; `--target` overrides the config directory and
-`--state-dir` overrides where adapter state lives.
+`--state-dir` overrides where adapter state lives. Without `--target`, a global sync uses
+`OPENCODE_CONFIG_DIR` when set, then `XDG_CONFIG_HOME/opencode`, then `~/.config/opencode`.
 
 ## Update, reinstall, clean up
 
